@@ -4,6 +4,7 @@ import { API_BASE } from '../lib/api'
 export function App() {
   const [drafts, setDrafts] = useState<any[]>([])
   const [theme, setTheme] = useState('cinematic cyberpunk portrait')
+  const [rawPrompt, setRawPrompt] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   async function loadDrafts() {
@@ -28,6 +29,7 @@ export function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           theme,
+          raw_prompt: rawPrompt.trim() || null,
           tone: 'aesthetic',
           workflow_name: 'basic_jolan_workflow.json',
           target_platforms: ['x', 'instagram', 'civitai', 'pinterest'],
@@ -57,9 +59,12 @@ export function App() {
           <strong>Connection issue:</strong> {error}
         </div>
       )}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 24 }}>
-        <input value={theme} onChange={(e) => setTheme(e.target.value)} style={{ flex: 1, padding: 8 }} />
-        <button onClick={createDraft}>Create Draft</button>
+      <div style={{ display: 'grid', gap: 12, marginBottom: 24 }}>
+        <input value={theme} onChange={(e) => setTheme(e.target.value)} placeholder="Theme" style={{ padding: 8 }} />
+        <textarea value={rawPrompt} onChange={(e) => setRawPrompt(e.target.value)} placeholder="Optional exact prompt to inject into the workflow" rows={4} style={{ padding: 8, resize: 'vertical' }} />
+        <div>
+          <button onClick={createDraft}>Create Draft</button>
+        </div>
       </div>
       <section>
         <h2>Drafts</h2>

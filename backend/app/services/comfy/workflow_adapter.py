@@ -10,16 +10,21 @@ class WorkflowAdapter:
     def inject_prompt(self, workflow: dict, positive_prompt: str, negative_prompt: str | None = None) -> dict:
         if isinstance(workflow, dict) and "nodes" in workflow:
             updated = deepcopy(workflow)
+            clip_text_nodes = [node for node in updated.get("nodes", []) if node.get("type") == "CLIPTextEncode"]
+
+            for index, node in enumerate(clip_text_nodes):
+                widgets = node.get("widgets_values") or []
+                if not widgets:
+                    continue
+                if index == 0:
+                    widgets[0] = positive_prompt
+                elif index == 1 and negative_prompt:
+                    widgets[0] = negative_prompt
+
             for node in updated.get("nodes", []):
                 node_type = node.get("type")
-                widgets = node.get("widgets_values") or []
-                if node_type == "CLIPTextEncode" and len(widgets) > 0:
-                    # First CLIPTextEncode encountered is positive, second is negative in the basic workflow.
-                    if node.get("id") == 6:
-                        widgets[0] = positive_prompt
-                    elif node.get("id") == 7 and negative_prompt:
-                        widgets[0] = negative_prompt
                 title = (node.get("title") or "").upper()
+                widgets = node.get("widgets_values") or []
                 if node_type == "ImpactWildcardEncode" and title == "POSITIVE" and len(widgets) > 1:
                     widgets[1] = positive_prompt
                 elif node_type == "ImpactWildcardEncode" and title == "NEGATIVE" and len(widgets) > 1 and negative_prompt:
