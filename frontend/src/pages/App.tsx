@@ -29,7 +29,7 @@ export function App() {
         body: JSON.stringify({
           theme,
           tone: 'aesthetic',
-          workflow_name: 'example_workflow.json',
+          workflow_name: 'basic_jolan_workflow.json',
           target_platforms: ['x', 'instagram', 'civitai', 'pinterest'],
           auto_enhance_prompt: true,
         }),

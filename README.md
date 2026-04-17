@@ -84,7 +84,7 @@ curl -X POST http://127.0.0.1:8000/api/drafts \
   -d '{
     "theme": "cinematic cyberpunk portrait",
     "tone": "aesthetic",
-    "workflow_name": "example_workflow.json",
+    "workflow_name": "basic_jolan_workflow.json",
     "target_platforms": ["x", "instagram", "civitai", "pinterest"],
     "auto_enhance_prompt": true
   }'
