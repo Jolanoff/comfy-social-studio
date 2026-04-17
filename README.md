@@ -5,6 +5,10 @@ Draft-first social content automation system for ComfyUI-generated images.
 ## What it does
 - generates image prompts from a theme
 - injects prompts into ComfyUI workflow JSON
+- queues prompts to ComfyUI
+- polls ComfyUI history for completion
+- downloads generated output when available
+- falls back to a local mock artifact when ComfyUI is unavailable
 - stores generated asset metadata locally
 - creates draft captions and hashtags
 - prepares draft payloads for X, Instagram, Civitai, and Pinterest
@@ -18,6 +22,11 @@ User / UI
    -> FastAPI backend
       -> Prompt engine
       -> ComfyUI integration layer
+         -> workflow load
+         -> prompt inject
+         -> queue prompt
+         -> poll history
+         -> download image
       -> Local asset storage + SQLite metadata
       -> Caption generator
       -> Draft platform payload builders
@@ -62,6 +71,12 @@ cd docker
 docker compose up
 ```
 
+## ComfyUI notes
+- Default ComfyUI endpoint: `http://127.0.0.1:8188`
+- The backend now performs real queue, poll, and download operations against ComfyUI when available.
+- If ComfyUI is offline or a workflow does not return downloadable images yet, the system falls back to a local mock artifact so draft creation still works.
+- You can point to another ComfyUI base URL with environment config later.
+
 ## Example API call
 ```bash
 curl -X POST http://127.0.0.1:8000/api/drafts \
@@ -74,7 +89,3 @@ curl -X POST http://127.0.0.1:8000/api/drafts \
     "auto_enhance_prompt": true
   }'
 ```
-
-## Notes
-- The ComfyUI client is wired for real API requests, but the draft flow currently uses a local mock artifact for generated asset storage so the project is runnable without a live ComfyUI instance.
-- Next step would be swapping the mock artifact with true prompt queueing + history polling + image download.

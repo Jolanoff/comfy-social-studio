@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 
 from app.core.config import settings
+from app.schemas.comfy import ComfyGenerationResult
 
 
 class ComfyClient:
@@ -37,6 +38,58 @@ class ComfyClient:
             response = await client.get(f"{self.base_url}/history/{prompt_id}")
             response.raise_for_status()
             return response.json()
+
+    async def poll_until_complete(self, prompt_id: str, client_id: str, *, max_attempts: int = 30, interval_seconds: float = 1.5) -> ComfyGenerationResult:
+        import asyncio
+
+        last_history = {}
+        for _ in range(max_attempts):
+            history = await self.get_history(prompt_id)
+            last_history = history
+            prompt_history = history.get(prompt_id) or history.get(str(prompt_id)) or {}
+            outputs = prompt_history.get("outputs", {})
+            output_files: list[str] = []
+            for node_output in outputs.values():
+                for image in node_output.get("images", []):
+                    filename = image.get("filename")
+                    if filename:
+                        output_files.append(filename)
+            if output_files:
+                return ComfyGenerationResult(
+                    prompt_id=str(prompt_id),
+                    client_id=client_id,
+                    status="completed",
+                    output_files=output_files,
+                    raw_history=history,
+                )
+            await asyncio.sleep(interval_seconds)
+
+        return ComfyGenerationResult(
+            prompt_id=str(prompt_id),
+            client_id=client_id,
+            status="timeout",
+            output_files=[],
+            raw_history=last_history,
+        )
+
+    async def download_image(self, filename: str, subfolder: str = "", folder_type: str = "output") -> Path:
+        params = {"filename": filename, "subfolder": subfolder, "type": folder_type}
+        async with httpx.AsyncClient(timeout=60) as client:
+            response = await client.get(f"{self.base_url}/view", params=params)
+            response.raise_for_status()
+            target = settings.data_dir / "downloads" / filename
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(response.content)
+            return target
+
+    async def generate_and_download(self, workflow: dict) -> tuple[Path, dict]:
+        queued = await self.queue_prompt(workflow)
+        prompt_id = queued.get("prompt_id")
+        result = await self.poll_until_complete(str(prompt_id), queued["client_id"])
+        if result.status != "completed" or not result.output_files:
+            return self.mock_output_path(), {"queued": queued, "history": result.raw_history, "mode": "mock-fallback"}
+        downloaded = await self.download_image(result.output_files[0])
+        return downloaded, {"queued": queued, "history": result.raw_history, "mode": "comfyui-live"}
 
     def mock_output_path(self) -> Path:
         sample = settings.base_dir / "examples" / "prompts" / "mock-image.txt"

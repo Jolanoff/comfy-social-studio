@@ -33,16 +33,18 @@ class GenerationOrchestrator:
         db.flush()
 
         workflow = self.comfy.inject_prompt(self.comfy.load_workflow(request.workflow_name), prompt_result.enhanced_prompt)
+        generated_path, comfy_metadata = await self.comfy.generate_and_download(workflow)
 
         metadata = {
             "theme": request.theme,
             "prompt": prompt_result.enhanced_prompt,
             "workflow_name": request.workflow_name,
             "generated_at": datetime.utcnow().isoformat(),
-            "mode": "draft-only",
+            "mode": comfy_metadata.get("mode", "draft-only"),
+            "comfy": comfy_metadata,
         }
         file_path, _ = self.storage.save_generated_asset(
-            self.comfy.mock_output_path(),
+            generated_path,
             asset_name=f"asset-{prompt_record.id}",
             metadata=metadata,
         )
