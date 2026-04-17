@@ -10,15 +10,18 @@ class WorkflowAdapter:
     def inject_prompt(self, workflow: dict, positive_prompt: str, negative_prompt: str | None = None) -> dict:
         if isinstance(workflow, dict) and "nodes" in workflow:
             updated = deepcopy(workflow)
-            clip_text_nodes = [node for node in updated.get("nodes", []) if node.get("type") == "CLIPTextEncode"]
+            conditioning_roles = self._classify_cliptextencode_roles(updated)
 
-            for index, node in enumerate(clip_text_nodes):
+            for node in updated.get("nodes", []):
+                if node.get("type") != "CLIPTextEncode":
+                    continue
                 widgets = node.get("widgets_values") or []
                 if not widgets:
                     continue
-                if index == 0:
+                role = conditioning_roles.get(node.get("id"))
+                if role == "positive":
                     widgets[0] = positive_prompt
-                elif index == 1 and negative_prompt:
+                elif role == "negative" and negative_prompt:
                     widgets[0] = negative_prompt
 
             for node in updated.get("nodes", []):
@@ -66,6 +69,24 @@ class WorkflowAdapter:
             if link[0] == link_id:
                 return link[1], link[2]
         return None
+
+    def _classify_cliptextencode_roles(self, workflow: dict) -> dict[int, str]:
+        links = {link[0]: link for link in workflow.get("links", [])}
+        roles: dict[int, str] = {}
+
+        for node in workflow.get("nodes", []):
+            if node.get("type") != "KSampler":
+                continue
+            for input_def in node.get("inputs", []):
+                if input_def.get("name") not in {"positive", "negative"}:
+                    continue
+                link_id = input_def.get("link")
+                if link_id is None or link_id not in links:
+                    continue
+                origin_node_id = links[link_id][1]
+                roles[origin_node_id] = input_def["name"]
+
+        return roles
 
     def _extract_widget_value(self, node: dict, widget_name: str):
         widgets = node.get("widgets_values") or []
