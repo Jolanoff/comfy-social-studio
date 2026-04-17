@@ -7,7 +7,16 @@ class WorkflowAdapter:
             return self._graph_to_prompt_api(workflow)
         return workflow
 
-    def inject_prompt(self, workflow: dict, positive_prompt: str, negative_prompt: str | None = None) -> dict:
+    def inject_prompt(
+        self,
+        workflow: dict,
+        positive_prompt: str,
+        negative_prompt: str | None = None,
+        *,
+        width: int | None = None,
+        height: int | None = None,
+        cfg: float | None = None,
+    ) -> dict:
         if isinstance(workflow, dict) and "nodes" in workflow:
             updated = deepcopy(workflow)
             conditioning_roles = self._classify_cliptextencode_roles(updated)
@@ -32,6 +41,11 @@ class WorkflowAdapter:
                     widgets[1] = positive_prompt
                 elif node_type == "ImpactWildcardEncode" and title == "NEGATIVE" and len(widgets) > 1 and negative_prompt:
                     widgets[1] = negative_prompt
+                elif node_type == "EmptyLatentImage":
+                    self._set_widget_value(node, "width", width)
+                    self._set_widget_value(node, "height", height)
+                elif node_type == "KSampler":
+                    self._set_widget_value(node, "cfg", cfg)
             return updated
         updated = deepcopy(workflow)
         for node in updated.values():
@@ -110,3 +124,28 @@ class WorkflowAdapter:
             if name == widget_name and idx < len(widgets):
                 return widgets[idx]
         return None
+
+    def _set_widget_value(self, node: dict, widget_name: str, value):
+        if value is None:
+            return
+
+        widgets = node.get("widgets_values") or []
+        if node.get("type") == "KSampler":
+            mapping = {
+                "seed": 0,
+                "steps": 2,
+                "cfg": 3,
+                "sampler_name": 4,
+                "scheduler": 5,
+                "denoise": 6,
+            }
+            idx = mapping.get(widget_name)
+            if idx is not None and idx < len(widgets):
+                widgets[idx] = value
+            return
+
+        input_names = [i.get("name") for i in node.get("inputs", []) if i.get("widget")]
+        for idx, name in enumerate(input_names):
+            if name == widget_name and idx < len(widgets):
+                widgets[idx] = value
+                return

@@ -7,11 +7,15 @@ from pydantic import BaseModel, Field
 class GenerateRequest(BaseModel):
     theme: str = Field(..., min_length=2)
     raw_prompt: str | None = None
+    negative_prompt: str | None = None
     tone: str = "aesthetic"
     workflow_name: str = "basic_jolan_workflow.json"
     target_platforms: list[Literal["x", "instagram", "civitai", "pinterest"]] = ["x"]
     scheduled_for: datetime | None = None
     auto_enhance_prompt: bool = True
+    width: int | None = Field(default=None, ge=64, le=4096)
+    height: int | None = Field(default=None, ge=64, le=4096)
+    cfg: float | None = Field(default=None, ge=0, le=100)
 
 
 class DraftResponse(BaseModel):

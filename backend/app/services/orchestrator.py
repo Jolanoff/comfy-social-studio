@@ -35,14 +35,21 @@ class GenerationOrchestrator:
         workflow = self.comfy.inject_prompt(
             self.comfy.load_workflow(request.workflow_name),
             prompt_result.enhanced_prompt,
-            negative_prompt="lowres, bad anatomy, malformed hands, watermark, text",
+            negative_prompt=request.negative_prompt or "lowres, bad anatomy, malformed hands, watermark, text",
+            width=request.width,
+            height=request.height,
+            cfg=request.cfg,
         )
         generated_path, comfy_metadata = await self.comfy.generate_and_download(workflow)
 
         metadata = {
             "theme": request.theme,
             "prompt": prompt_result.enhanced_prompt,
+            "negative_prompt": request.negative_prompt or "lowres, bad anatomy, malformed hands, watermark, text",
             "workflow_name": request.workflow_name,
+            "width": request.width,
+            "height": request.height,
+            "cfg": request.cfg,
             "generated_at": datetime.utcnow().isoformat(),
             "mode": comfy_metadata.get("mode", "draft-only"),
             "comfy": comfy_metadata,

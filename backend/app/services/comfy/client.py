@@ -18,8 +18,24 @@ class ComfyClient:
         path = settings.workflow_dir / workflow_name
         return json.loads(path.read_text(encoding="utf-8"))
 
-    def inject_prompt(self, workflow: dict, prompt: str, negative_prompt: str | None = None) -> dict:
-        return self.adapter.inject_prompt(workflow, prompt, negative_prompt)
+    def inject_prompt(
+        self,
+        workflow: dict,
+        prompt: str,
+        negative_prompt: str | None = None,
+        *,
+        width: int | None = None,
+        height: int | None = None,
+        cfg: float | None = None,
+    ) -> dict:
+        return self.adapter.inject_prompt(
+            workflow,
+            prompt,
+            negative_prompt,
+            width=width,
+            height=height,
+            cfg=cfg,
+        )
 
     async def queue_prompt(self, workflow: dict) -> dict:
         client_id = str(uuid.uuid4())
