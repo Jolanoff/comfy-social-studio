@@ -27,6 +27,7 @@ class ComfyClient:
         width: int | None = None,
         height: int | None = None,
         cfg: float | None = None,
+        seed: int | None = None,
     ) -> dict:
         return self.adapter.inject_prompt(
             workflow,
@@ -35,6 +36,7 @@ class ComfyClient:
             width=width,
             height=height,
             cfg=cfg,
+            seed=seed,
         )
 
     async def queue_prompt(self, workflow: dict) -> dict:

@@ -16,6 +16,7 @@ class WorkflowAdapter:
         width: int | None = None,
         height: int | None = None,
         cfg: float | None = None,
+        seed: int | None = None,
     ) -> dict:
         if isinstance(workflow, dict) and "nodes" in workflow:
             updated = deepcopy(workflow)
@@ -46,6 +47,7 @@ class WorkflowAdapter:
                     self._set_widget_value(node, "height", height)
                 elif node_type == "KSampler":
                     self._set_widget_value(node, "cfg", cfg)
+                    self._set_widget_value(node, "seed", seed)
             return updated
         updated = deepcopy(workflow)
         for node in updated.values():

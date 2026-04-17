@@ -39,6 +39,7 @@ class GenerationOrchestrator:
             width=request.width,
             height=request.height,
             cfg=request.cfg,
+            seed=request.seed,
         )
         generated_path, comfy_metadata = await self.comfy.generate_and_download(workflow)
 
@@ -50,6 +51,7 @@ class GenerationOrchestrator:
             "width": request.width,
             "height": request.height,
             "cfg": request.cfg,
+            "seed": request.seed,
             "generated_at": datetime.utcnow().isoformat(),
             "mode": comfy_metadata.get("mode", "draft-only"),
             "comfy": comfy_metadata,

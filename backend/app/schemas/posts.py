@@ -16,6 +16,7 @@ class GenerateRequest(BaseModel):
     width: int | None = Field(default=None, ge=64, le=4096)
     height: int | None = Field(default=None, ge=64, le=4096)
     cfg: float | None = Field(default=None, ge=0, le=100)
+    seed: int | None = Field(default=None, ge=0)
 
 
 class DraftResponse(BaseModel):
