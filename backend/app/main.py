@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
+from app.core.config import settings
 from app.db.session import Base, engine
 
 Base.metadata.create_all(bind=engine)
@@ -17,6 +18,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/assets", StaticFiles(directory="data/assets"), name="assets")
+settings.asset_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/assets", StaticFiles(directory=str(settings.asset_dir)), name="assets")
 
 app.include_router(router, prefix="/api")
