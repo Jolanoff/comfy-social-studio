@@ -1,30 +1,46 @@
 import React, { useEffect, useState } from 'react'
-
-const API = 'http://127.0.0.1:8000/api'
+import { API_BASE } from '../lib/api'
 
 export function App() {
   const [drafts, setDrafts] = useState<any[]>([])
   const [theme, setTheme] = useState('cinematic cyberpunk portrait')
+  const [error, setError] = useState<string | null>(null)
 
   async function loadDrafts() {
-    const res = await fetch(`${API}/drafts`)
-    const data = await res.json()
-    setDrafts(data)
+    try {
+      setError(null)
+      const res = await fetch(`${API_BASE}/drafts`)
+      if (!res.ok) {
+        throw new Error(`Backend returned ${res.status}`)
+      }
+      const data = await res.json()
+      setDrafts(data)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch drafts')
+    }
   }
 
   async function createDraft() {
-    await fetch(`${API}/drafts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        theme,
-        tone: 'aesthetic',
-        workflow_name: 'example_workflow.json',
-        target_platforms: ['x', 'instagram', 'civitai', 'pinterest'],
-        auto_enhance_prompt: true,
-      }),
-    })
-    await loadDrafts()
+    try {
+      setError(null)
+      const res = await fetch(`${API_BASE}/drafts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          theme,
+          tone: 'aesthetic',
+          workflow_name: 'example_workflow.json',
+          target_platforms: ['x', 'instagram', 'civitai', 'pinterest'],
+          auto_enhance_prompt: true,
+        }),
+      })
+      if (!res.ok) {
+        throw new Error(`Draft creation failed with ${res.status}`)
+      }
+      await loadDrafts()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create draft')
+    }
   }
 
   useEffect(() => {
@@ -35,6 +51,12 @@ export function App() {
     <main style={{ fontFamily: 'sans-serif', padding: 24, maxWidth: 1000, margin: '0 auto' }}>
       <h1>Comfy Social Studio</h1>
       <p>Draft-first image to social pipeline for ComfyUI.</p>
+      <p><strong>Backend:</strong> {API_BASE}</p>
+      {error && (
+        <div style={{ background: '#fff0f0', border: '1px solid #ffb3b3', padding: 12, borderRadius: 8, marginBottom: 16 }}>
+          <strong>Connection issue:</strong> {error}
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 12, marginBottom: 24 }}>
         <input value={theme} onChange={(e) => setTheme(e.target.value)} style={{ flex: 1, padding: 8 }} />
         <button onClick={createDraft}>Create Draft</button>
