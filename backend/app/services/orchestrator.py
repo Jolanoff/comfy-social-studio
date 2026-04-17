@@ -1,0 +1,102 @@
+import json
+from datetime import datetime
+
+from sqlalchemy.orm import Session
+
+from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PostStatus, PromptRecord
+from app.schemas.posts import GenerateRequest
+from app.services.captions.generator import CaptionGenerator
+from app.services.comfy.client import ComfyClient
+from app.services.prompts.engine import PromptEngine
+from app.services.publishers.draft_publishers import PUBLISHER_MAP
+from app.services.scheduler.service import draft_scheduler
+from app.services.storage.local_store import LocalAssetStore
+
+
+class GenerationOrchestrator:
+    def __init__(self):
+        self.prompt_engine = PromptEngine()
+        self.caption_generator = CaptionGenerator()
+        self.comfy = ComfyClient()
+        self.storage = LocalAssetStore()
+
+    async def create_draft(self, db: Session, request: GenerateRequest) -> PostDraft:
+        prompt_result = self.prompt_engine.build(request.theme, request.raw_prompt, request.auto_enhance_prompt)
+
+        prompt_record = PromptRecord(
+            theme=request.theme,
+            raw_prompt=prompt_result.raw_prompt,
+            enhanced_prompt=prompt_result.enhanced_prompt,
+            source=prompt_result.source,
+        )
+        db.add(prompt_record)
+        db.flush()
+
+        workflow = self.comfy.inject_prompt(self.comfy.load_workflow(request.workflow_name), prompt_result.enhanced_prompt)
+
+        metadata = {
+            "theme": request.theme,
+            "prompt": prompt_result.enhanced_prompt,
+            "workflow_name": request.workflow_name,
+            "generated_at": datetime.utcnow().isoformat(),
+            "mode": "draft-only",
+        }
+        file_path, _ = self.storage.save_generated_asset(
+            self.comfy.mock_output_path(),
+            asset_name=f"asset-{prompt_record.id}",
+            metadata=metadata,
+        )
+
+        asset = GeneratedAsset(
+            prompt_id=prompt_record.id,
+            file_path=file_path,
+            workflow_name=request.workflow_name,
+            metadata_json=json.dumps(metadata),
+        )
+        db.add(asset)
+        db.flush()
+
+        caption_package = self.caption_generator.generate(
+            theme=request.theme,
+            tone=request.tone,
+            prompt=prompt_result.enhanced_prompt,
+            platforms=request.target_platforms,
+        )
+
+        draft = PostDraft(
+            asset_id=asset.id,
+            title=caption_package.title,
+            caption=caption_package.caption,
+            hashtags=caption_package.hashtags,
+            tone=request.tone,
+            status=PostStatus.scheduled if request.scheduled_for else PostStatus.draft,
+            scheduled_for=request.scheduled_for,
+            target_platforms=json.dumps(request.target_platforms),
+        )
+        db.add(draft)
+        db.flush()
+
+        for platform in request.target_platforms:
+            publisher = PUBLISHER_MAP[platform]()
+            payload = publisher.build_payload(
+                title=draft.title,
+                caption=draft.caption,
+                hashtags=draft.hashtags,
+                media_path=asset.file_path,
+            )
+            db.add(
+                PlatformDelivery(
+                    draft_id=draft.id,
+                    platform=platform,
+                    status="draft",
+                    scheduled_for=request.scheduled_for,
+                    payload_json=publisher.serialize(payload),
+                )
+            )
+
+        if request.scheduled_for:
+            draft_scheduler.schedule_marker(draft.id, request.scheduled_for)
+
+        db.commit()
+        db.refresh(draft)
+        return draft

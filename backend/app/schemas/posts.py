@@ -1,0 +1,34 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class GenerateRequest(BaseModel):
+    theme: str = Field(..., min_length=2)
+    raw_prompt: str | None = None
+    tone: str = "aesthetic"
+    workflow_name: str = "example_workflow.json"
+    target_platforms: list[Literal["x", "instagram", "civitai", "pinterest"]] = ["x"]
+    scheduled_for: datetime | None = None
+    auto_enhance_prompt: bool = True
+
+
+class DraftResponse(BaseModel):
+    id: int
+    title: str
+    caption: str
+    hashtags: str
+    tone: str
+    status: str
+    target_platforms: list[str]
+    scheduled_for: datetime | None
+
+
+class ReviewUpdate(BaseModel):
+    title: str | None = None
+    caption: str | None = None
+    hashtags: str | None = None
+    scheduled_for: datetime | None = None
+    target_platforms: list[str] | None = None
+    status: str | None = None

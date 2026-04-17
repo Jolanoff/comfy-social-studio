@@ -1,0 +1,16 @@
+{
+  "1": {
+    "inputs": {
+      "text": "replace me with a social media image prompt"
+    },
+    "class_type": "CLIPTextEncode"
+  },
+  "2": {
+    "inputs": {
+      "seed": 42,
+      "steps": 20,
+      "cfg": 7.5
+    },
+    "class_type": "KSampler"
+  }
+}
