@@ -59,8 +59,26 @@ class WorkflowAdapter:
 
     def _extract_widget_value(self, node: dict, widget_name: str):
         widgets = node.get("widgets_values") or []
+    
+        if node.get("type") == "KSampler":
+            mapping = {
+                "seed": 0,
+                "steps": 2,
+                "cfg": 3,
+                "sampler_name": 4,
+                "scheduler": 5,
+                "denoise": 6,
+            }
+            idx = mapping.get(widget_name)
+            if idx is not None and idx < len(widgets):
+                return widgets[idx]
+            return None
         input_names = [i.get("name") for i in node.get("inputs", []) if i.get("widget")]
         for idx, name in enumerate(input_names):
             if name == widget_name and idx < len(widgets):
                 return widgets[idx]
         return None
+
+    
+    
+
