@@ -25,7 +25,11 @@ class ComfyClient:
         client_id = str(uuid.uuid4())
         async with httpx.AsyncClient(timeout=30) as client:
             api_workflow = self.adapter.normalize_for_api(workflow)
+            debug_dir = settings.data_dir / "debug"
+            debug_dir.mkdir(parents=True, exist_ok=True)
+            (debug_dir / "last_comfy_request.json").write_text(json.dumps({"prompt": api_workflow, "client_id": client_id}, indent=2), encoding="utf-8")
             response = await client.post(f"{self.base_url}/prompt", json={"prompt": api_workflow, "client_id": client_id})
+            (debug_dir / "last_comfy_response.txt").write_text(response.text, encoding="utf-8")
             response.raise_for_status()
             payload = response.json()
             payload["client_id"] = client_id
@@ -95,6 +99,9 @@ class ComfyClient:
             downloaded = await self.download_image(result.output_files[0])
             return downloaded, {"queued": queued, "history": result.raw_history, "mode": "comfyui-live"}
         except Exception as exc:
+            debug_dir = settings.data_dir / "debug"
+            debug_dir.mkdir(parents=True, exist_ok=True)
+            (debug_dir / "last_comfy_error.txt").write_text(f"{type(exc).__name__}: {exc}", encoding="utf-8")
             return self.mock_output_path(), {
                 "mode": "mock-fallback",
                 "reason": f"ComfyUI request failed: {type(exc).__name__}: {exc}",
