@@ -83,13 +83,24 @@ class ComfyClient:
             return target
 
     async def generate_and_download(self, workflow: dict) -> tuple[Path, dict]:
-        queued = await self.queue_prompt(workflow)
-        prompt_id = queued.get("prompt_id")
-        result = await self.poll_until_complete(str(prompt_id), queued["client_id"])
-        if result.status != "completed" or not result.output_files:
-            return self.mock_output_path(), {"queued": queued, "history": result.raw_history, "mode": "mock-fallback"}
-        downloaded = await self.download_image(result.output_files[0])
-        return downloaded, {"queued": queued, "history": result.raw_history, "mode": "comfyui-live"}
+        try:
+            queued = await self.queue_prompt(workflow)
+            prompt_id = queued.get("prompt_id")
+            result = await self.poll_until_complete(str(prompt_id), queued["client_id"])
+            if result.status != "completed" or not result.output_files:
+                return self.mock_output_path(), {
+                    "queued": queued,
+                    "history": result.raw_history,
+                    "mode": "mock-fallback",
+                    "reason": "No downloadable ComfyUI output was produced",
+                }
+            downloaded = await self.download_image(result.output_files[0])
+            return downloaded, {"queued": queued, "history": result.raw_history, "mode": "comfyui-live"}
+        except Exception as exc:
+            return self.mock_output_path(), {
+                "mode": "mock-fallback",
+                "reason": f"ComfyUI request failed: {type(exc).__name__}: {exc}",
+            }
 
     def mock_output_path(self) -> Path:
         sample = settings.base_dir / "examples" / "prompts" / "mock-image.txt"
