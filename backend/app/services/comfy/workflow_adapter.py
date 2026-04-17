@@ -1,4 +1,3 @@
-import json
 from copy import deepcopy
 
 
@@ -12,9 +11,15 @@ class WorkflowAdapter:
         if isinstance(workflow, dict) and "nodes" in workflow:
             updated = deepcopy(workflow)
             for node in updated.get("nodes", []):
-                title = (node.get("title") or "").upper()
                 node_type = node.get("type")
                 widgets = node.get("widgets_values") or []
+                if node_type == "CLIPTextEncode" and len(widgets) > 0:
+                    # First CLIPTextEncode encountered is positive, second is negative in the basic workflow.
+                    if node.get("id") == 6:
+                        widgets[0] = positive_prompt
+                    elif node.get("id") == 7 and negative_prompt:
+                        widgets[0] = negative_prompt
+                title = (node.get("title") or "").upper()
                 if node_type == "ImpactWildcardEncode" and title == "POSITIVE" and len(widgets) > 1:
                     widgets[1] = positive_prompt
                 elif node_type == "ImpactWildcardEncode" and title == "NEGATIVE" and len(widgets) > 1 and negative_prompt:
@@ -59,7 +64,7 @@ class WorkflowAdapter:
 
     def _extract_widget_value(self, node: dict, widget_name: str):
         widgets = node.get("widgets_values") or []
-    
+
         if node.get("type") == "KSampler":
             mapping = {
                 "seed": 0,
@@ -73,12 +78,9 @@ class WorkflowAdapter:
             if idx is not None and idx < len(widgets):
                 return widgets[idx]
             return None
+
         input_names = [i.get("name") for i in node.get("inputs", []) if i.get("widget")]
         for idx, name in enumerate(input_names):
             if name == widget_name and idx < len(widgets):
                 return widgets[idx]
         return None
-
-    
-    
-
