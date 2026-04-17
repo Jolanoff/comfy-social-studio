@@ -32,7 +32,11 @@ class GenerationOrchestrator:
         db.add(prompt_record)
         db.flush()
 
-        workflow = self.comfy.inject_prompt(self.comfy.load_workflow(request.workflow_name), prompt_result.enhanced_prompt)
+        workflow = self.comfy.inject_prompt(
+            self.comfy.load_workflow(request.workflow_name),
+            prompt_result.enhanced_prompt,
+            negative_prompt="lowres, bad anatomy, malformed hands, watermark, text",
+        )
         generated_path, comfy_metadata = await self.comfy.generate_and_download(workflow)
 
         metadata = {

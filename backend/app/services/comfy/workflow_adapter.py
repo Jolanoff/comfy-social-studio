@@ -1,0 +1,66 @@
+import json
+from copy import deepcopy
+
+
+class WorkflowAdapter:
+    def normalize_for_api(self, workflow: dict) -> dict:
+        if isinstance(workflow, dict) and "nodes" in workflow:
+            return self._graph_to_prompt_api(workflow)
+        return workflow
+
+    def inject_prompt(self, workflow: dict, positive_prompt: str, negative_prompt: str | None = None) -> dict:
+        if isinstance(workflow, dict) and "nodes" in workflow:
+            updated = deepcopy(workflow)
+            for node in updated.get("nodes", []):
+                title = (node.get("title") or "").upper()
+                node_type = node.get("type")
+                widgets = node.get("widgets_values") or []
+                if node_type == "ImpactWildcardEncode" and title == "POSITIVE" and len(widgets) > 1:
+                    widgets[1] = positive_prompt
+                elif node_type == "ImpactWildcardEncode" and title == "NEGATIVE" and len(widgets) > 1 and negative_prompt:
+                    widgets[1] = negative_prompt
+            return updated
+        updated = deepcopy(workflow)
+        for node in updated.values():
+            inputs = node.get("inputs", {})
+            if "text" in inputs:
+                inputs["text"] = positive_prompt
+        return updated
+
+    def _graph_to_prompt_api(self, workflow: dict) -> dict:
+        prompt = {}
+        for node in workflow.get("nodes", []):
+            node_id = str(node["id"])
+            inputs = {}
+            for input_def in node.get("inputs", []):
+                name = input_def.get("name")
+                link_id = input_def.get("link")
+                widget = input_def.get("widget")
+                if link_id is not None:
+                    origin = self._find_origin_node(workflow.get("links", []), link_id)
+                    if origin is not None:
+                        inputs[name] = [str(origin[0]), origin[1]]
+                elif widget and "name" in widget:
+                    widget_name = widget["name"]
+                    value = self._extract_widget_value(node, widget_name)
+                    if value is not None:
+                        inputs[name] = value
+            prompt[node_id] = {
+                "class_type": node["type"],
+                "inputs": inputs,
+            }
+        return prompt
+
+    def _find_origin_node(self, links: list, link_id: int):
+        for link in links:
+            if link[0] == link_id:
+                return link[1], link[2]
+        return None
+
+    def _extract_widget_value(self, node: dict, widget_name: str):
+        widgets = node.get("widgets_values") or []
+        input_names = [i.get("name") for i in node.get("inputs", []) if i.get("widget")]
+        for idx, name in enumerate(input_names):
+            if name == widget_name and idx < len(widgets):
+                return widgets[idx]
+        return None
