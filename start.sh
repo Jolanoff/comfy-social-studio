@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_DIR="$ROOT_DIR/backend"
@@ -40,18 +40,28 @@ start_with_docker() {
 }
 
 ensure_backend_deps() {
-  if [[ ! -d "$VENV_DIR" ]]; then
+  local py_minor_version
+  py_minor_version="$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+
+  if [[ ! -x "$VENV_DIR/bin/python" ]] || [[ ! -f "$VENV_DIR/bin/activate" ]]; then
+    rm -rf "$VENV_DIR"
     if ! python3 -m venv "$VENV_DIR"; then
-      echo "\nCould not create backend virtualenv." >&2
-      echo "Install python3-venv (or python$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')-venv)" >&2
+      echo
+      echo "Could not create backend virtualenv." >&2
+      echo "Install python${py_minor_version}-venv (or python3-venv)" >&2
       echo "or run ./start.sh docker to use Docker instead." >&2
       return 1
     fi
   fi
 
+  if [[ ! -f "$VENV_DIR/bin/activate" ]] || [[ ! -x "$VENV_DIR/bin/python" ]]; then
+    echo "Backend virtualenv is incomplete. Delete backend/.venv and try again." >&2
+    return 1
+  fi
+
   # shellcheck disable=SC1091
-  source "$VENV_DIR/bin/activate"
-  pip install -r "$BACKEND_DIR/requirements.txt" >/dev/null
+  source "$VENV_DIR/bin/activate" || return 1
+  python -m pip install -r "$BACKEND_DIR/requirements.txt" >/dev/null || return 1
 }
 
 ensure_frontend_deps() {
@@ -77,11 +87,11 @@ start_locally() {
   trap cleanup INT TERM EXIT
 
   cd "$ROOT_DIR"
-  ensure_backend_deps
-  ensure_frontend_deps
+  ensure_backend_deps || return 1
+  ensure_frontend_deps || return 1
 
   # shellcheck disable=SC1091
-  source "$VENV_DIR/bin/activate"
+  source "$VENV_DIR/bin/activate" || return 1
   (
     cd "$BACKEND_DIR"
     exec uvicorn app.main:app --reload --host "$API_HOST" --port "$API_PORT"
