@@ -75,21 +75,6 @@ class WorkflowAdapter:
                     inputs["wildcard_text"] = negative_prompt
                     inputs["populated_text"] = negative_prompt
                     inputs["mode"] = "populate"
-            elif class_type in {"easy int", "PrimitiveInt"}:
-                if title == self.WIDTH_NODE_TITLE and width is not None:
-                    inputs["value"] = width
-                elif title == self.HEIGHT_NODE_TITLE and height is not None:
-                    inputs["value"] = height
-            elif class_type == "EmptyLatentImage":
-                if width is not None:
-                    inputs["width"] = width
-                if height is not None:
-                    inputs["height"] = height
-            elif class_type == "easy hiresFix":
-                if width is not None:
-                    inputs["width"] = width
-                if height is not None:
-                    inputs["height"] = height
             elif class_type == "KSampler":
                 if cfg is not None:
                     inputs["cfg"] = cfg

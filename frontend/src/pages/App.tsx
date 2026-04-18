@@ -13,19 +13,6 @@ type Draft = {
   image_url?: string | null
 }
 
-type ResolutionPreset = {
-  label: string
-  width: number
-  height: number
-}
-
-const resolutionPresets: ResolutionPreset[] = [
-  { label: '768 × 1152', width: 768, height: 1152 },
-  { label: '832 × 1216', width: 832, height: 1216 },
-  { label: '1024 × 1024', width: 1024, height: 1024 },
-  { label: '1152 × 1728', width: 1152, height: 1728 },
-]
-
 const defaultNegative = 'cleavage, cleavage cutout, (particles, adversarial_noise:1.2), multiple views, multiple angle, split view, grid view, two shot, outside border, picture frame, framed, border, letterboxed, pillarboxed, 2koma, modern, recent, old, oldest, cartoon, graphic, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured, long body, lowres, bad anatomy, bad hands, missing fingers, extra fingers, 6 fingers, 4 fingers, bad feet, 6 toes, 4 toes, extra digits, extra toe, missing toe, fewer digits, cropped, very displeasing, (worst quality, bad quality:1.2), sketch, jpeg artifacts, signature, watermark, username, (censored, bar_censor, mosaic_censor:1.2), simple background, conjoined, bad ai-generated, body hair, embedding:NEGATIVE_HANDS, embedding:lazyneg,'
 
 export function App() {
@@ -33,7 +20,6 @@ export function App() {
   const [theme, setTheme] = useState('anime portrait concept')
   const [rawPrompt, setRawPrompt] = useState('masterpiece, dynamic pose, anime illustration, dramatic lighting, detailed character art')
   const [negativePrompt, setNegativePrompt] = useState(defaultNegative)
-  const [selectedResolution, setSelectedResolution] = useState<ResolutionPreset>(resolutionPresets[0])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -66,8 +52,8 @@ export function App() {
           workflow_name: 'jolan_advanced_workflow.json',
           target_platforms: ['x', 'instagram', 'civitai', 'pinterest'],
           auto_enhance_prompt: true,
-          width: selectedResolution.width,
-          height: selectedResolution.height,
+          width: null,
+          height: null,
         }),
       })
       if (!res.ok) throw new Error(`Draft creation failed with ${res.status}`)
@@ -165,27 +151,8 @@ export function App() {
                 />
               </label>
 
-              <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
-                <div className="mb-3 text-sm font-medium text-slate-200">Resolution</div>
-                <div className="grid grid-cols-2 gap-3">
-                  {resolutionPresets.map((preset) => {
-                    const active = preset.width === selectedResolution.width && preset.height === selectedResolution.height
-                    return (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => setSelectedResolution(preset)}
-                        className={`rounded-2xl border px-4 py-3 text-left text-sm font-medium transition ${
-                          active
-                            ? 'border-indigo-400 bg-indigo-500/20 text-indigo-100'
-                            : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    )
-                  })}
-                </div>
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 text-sm text-slate-400">
+                Resolution stays fixed from the workflow JSON for now.
               </div>
 
               <div className="flex gap-3">
