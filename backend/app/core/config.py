@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,8 +17,15 @@ class Settings(BaseSettings):
     scheduler_timezone: str = "Europe/Amsterdam"
     llm_provider: str = "mock"
     llm_model: str = "draft-captioner-v1"
+    comfy_social_api_key: str | None = None
+    comfy_social_allowed_origins: list[str] = Field(default_factory=lambda: ["http://127.0.0.1:4173", "http://localhost:4173"])
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        env_prefix="",
+    )
 
 
 settings = Settings()

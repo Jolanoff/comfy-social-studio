@@ -63,6 +63,22 @@ start.bat
 
 This starts both the backend and frontend together.
 
+### Secure tailnet setup
+1. Copy `backend/.env.example` to `backend/.env`
+2. Set a long random `COMFY_SOCIAL_API_KEY`
+3. Set `COMFY_SOCIAL_ALLOWED_ORIGINS` to the exact frontend origins you use, for example:
+```env
+COMFY_SOCIAL_ALLOWED_ORIGINS=http://100.116.24.72:4173,http://127.0.0.1:4173,http://localhost:4173
+```
+4. In the frontend shell, set the same API key before starting Vite:
+```bat
+set VITE_API_KEY=your-secret-here
+```
+5. If needed, point the frontend at a specific backend URL:
+```bat
+set VITE_API_BASE_URL=http://100.116.24.72:8000
+```
+
 Shell launcher modes:
 ```bash
 ./start.sh local   # local Python + npm

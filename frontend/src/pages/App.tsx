@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { API_BASE } from '../lib/api'
+import { API_BASE, API_HEADERS } from '../lib/api'
 
 type Draft = {
   id: number
@@ -95,7 +95,7 @@ export function App() {
   async function loadDrafts() {
     try {
       setError(null)
-      const res = await fetch(`${API_BASE}/drafts`)
+      const res = await fetch(`${API_BASE}/drafts`, { headers: API_HEADERS })
       if (!res.ok) {
         throw new Error(`Backend returned ${res.status}`)
       }
@@ -112,7 +112,7 @@ export function App() {
       setError(null)
       const res = await fetch(`${API_BASE}/drafts`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...API_HEADERS },
         body: JSON.stringify({
           theme,
           raw_prompt: rawPrompt.trim() || null,
@@ -142,7 +142,7 @@ export function App() {
     try {
       setBusy(true)
       setError(null)
-      const res = await fetch(`${API_BASE}/drafts/${id}`, { method: 'DELETE' })
+      const res = await fetch(`${API_BASE}/drafts/${id}`, { method: 'DELETE', headers: API_HEADERS })
       if (!res.ok) {
         throw new Error(`Delete failed with ${res.status}`)
       }
@@ -158,7 +158,7 @@ export function App() {
     try {
       setBusy(true)
       setError(null)
-      const res = await fetch(`${API_BASE}/drafts`, { method: 'DELETE' })
+      const res = await fetch(`${API_BASE}/drafts`, { method: 'DELETE', headers: API_HEADERS })
       if (!res.ok) {
         throw new Error(`Delete all failed with ${res.status}`)
       }

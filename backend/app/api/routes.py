@@ -3,16 +3,17 @@ import json
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.security import require_api_key
 from app.db.session import get_db
 from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PromptRecord
 from app.schemas.posts import DraftResponse, GenerateRequest, ReviewUpdate
 from app.services.orchestrator import GenerationOrchestrator
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_api_key)])
 orchestrator = GenerationOrchestrator()
 
 
-@router.get("/health")
+@router.get("/health", dependencies=[])
 def healthcheck():
     return {"status": "ok"}
 
