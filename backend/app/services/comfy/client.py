@@ -64,16 +64,27 @@ class ComfyClient:
             (debug_dir / "last_comfy_history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
             return history
 
-    async def poll_until_complete(self, prompt_id: str, client_id: str, workflow: dict | None = None, *, max_attempts: int = 30, interval_seconds: float = 1.5) -> ComfyGenerationResult:
+    async def poll_until_complete(self, prompt_id: str, client_id: str, workflow: dict | None = None, *, max_attempts: int = 120, interval_seconds: float = 2.0) -> ComfyGenerationResult:
         import asyncio
 
         last_history = {}
-        for _ in range(max_attempts):
+        debug_dir = settings.data_dir / "debug"
+        debug_dir.mkdir(parents=True, exist_ok=True)
+
+        for attempt in range(max_attempts):
             history = await self.get_history(prompt_id)
             last_history = history
             prompt_history = history.get(prompt_id) or history.get(str(prompt_id)) or {}
             outputs = prompt_history.get("outputs", {})
             output_files = self._extract_output_images(outputs, workflow)
+            status_info = prompt_history.get("status") or {}
+            status_str = status_info.get("status_str")
+
+            (debug_dir / "last_comfy_poll_status.txt").write_text(
+                f"attempt={attempt + 1}\nstatus={status_str}\noutputs={list(outputs.keys())}\n",
+                encoding="utf-8",
+            )
+
             if output_files:
                 return ComfyGenerationResult(
                     prompt_id=str(prompt_id),
@@ -82,6 +93,16 @@ class ComfyClient:
                     output_files=output_files,
                     raw_history=history,
                 )
+
+            if status_str in {"error", "failed"}:
+                return ComfyGenerationResult(
+                    prompt_id=str(prompt_id),
+                    client_id=client_id,
+                    status=status_str,
+                    output_files=[],
+                    raw_history=history,
+                )
+
             await asyncio.sleep(interval_seconds)
 
         return ComfyGenerationResult(
