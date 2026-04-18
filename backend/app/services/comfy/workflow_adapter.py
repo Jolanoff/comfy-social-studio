@@ -67,12 +67,14 @@ class WorkflowAdapter:
 
             if class_type == "ImpactWildcardEncode" and title == self.POSITIVE_NODE_TITLE:
                 if positive_prompt:
+                    inputs["wildcard_text"] = positive_prompt
                     inputs["populated_text"] = positive_prompt
-                    inputs["wildcard_text"] = ""
+                    inputs["mode"] = "populate"
             elif class_type == "ImpactWildcardEncode" and title == self.NEGATIVE_NODE_TITLE:
                 if negative_prompt:
-                    inputs["populated_text"] = negative_prompt
                     inputs["wildcard_text"] = negative_prompt
+                    inputs["populated_text"] = negative_prompt
+                    inputs["mode"] = "populate"
             elif class_type in {"easy int", "PrimitiveInt"}:
                 if title == self.WIDTH_NODE_TITLE and width is not None:
                     inputs["value"] = width
