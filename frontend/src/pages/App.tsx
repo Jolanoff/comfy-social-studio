@@ -11,6 +11,8 @@ type Draft = {
   target_platforms: string[]
   scheduled_for: string | null
   image_url?: string | null
+  generation_mode?: string | null
+  generation_reason?: string | null
 }
 
 const defaultNegative = 'cleavage, cleavage cutout, (particles, adversarial_noise:1.2), multiple views, multiple angle, split view, grid view, two shot, outside border, picture frame, framed, border, letterboxed, pillarboxed, 2koma, modern, recent, old, oldest, cartoon, graphic, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured, long body, lowres, bad anatomy, bad hands, missing fingers, extra fingers, 6 fingers, 4 fingers, bad feet, 6 toes, 4 toes, extra digits, extra toe, missing toe, fewer digits, cropped, very displeasing, (worst quality, bad quality:1.2), sketch, jpeg artifacts, signature, watermark, username, (censored, bar_censor, mosaic_censor:1.2), simple background, conjoined, bad ai-generated, body hair, embedding:NEGATIVE_HANDS, embedding:lazyneg,'
@@ -51,13 +53,25 @@ export function App() {
           tone: 'aesthetic',
           workflow_name: 'jolan_advanced_workflow.json',
           target_platforms: ['x', 'instagram', 'civitai', 'pinterest'],
-          auto_enhance_prompt: true,
+          auto_enhance_prompt: false,
           width: null,
           height: null,
         }),
       })
       if (!res.ok) throw new Error(`Draft creation failed with ${res.status}`)
+      const created = await res.json()
       await loadDrafts()
+
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        const detailRes = await fetch(`${API_BASE}/drafts/${created.id}`, { headers: API_HEADERS })
+        if (!detailRes.ok) continue
+        const detail = await detailRes.json()
+        await loadDrafts()
+        if (detail.image_url && !String(detail.image_url).endsWith('mock-image.txt')) {
+          break
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create draft')
     } finally {
@@ -214,7 +228,7 @@ export function App() {
                       <p className="text-sm text-slate-400">{draft.hashtags}</p>
                     </div>
 
-                    {imageSrc ? (
+                    {imageSrc && !imageSrc.endsWith('mock-image.txt') ? (
                       <div className="px-5 py-5">
                         <img
                           src={imageSrc}
@@ -223,7 +237,11 @@ export function App() {
                         />
                       </div>
                     ) : (
-                      <div className="px-5 py-5 text-sm text-slate-400">No image preview available yet.</div>
+                      <div className="px-5 py-5 text-sm text-slate-400">
+                        {draft.generation_mode === 'mock-fallback'
+                          ? `Generation fell back to placeholder${draft.generation_reason ? `: ${draft.generation_reason}` : '.'}`
+                          : 'No image preview available yet.'}
+                      </div>
                     )}
                   </article>
                 )
