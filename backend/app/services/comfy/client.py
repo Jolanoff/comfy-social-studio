@@ -66,6 +66,9 @@ class ComfyClient:
         for _ in range(max_attempts):
             history = await self.get_history(prompt_id)
             last_history = history
+            debug_dir = settings.data_dir / "debug"
+            debug_dir.mkdir(parents=True, exist_ok=True)
+            (debug_dir / "last_comfy_history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
             prompt_history = history.get(prompt_id) or history.get(str(prompt_id)) or {}
             outputs = prompt_history.get("outputs", {})
             output_files = self._extract_output_images(outputs)
