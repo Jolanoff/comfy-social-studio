@@ -3,6 +3,7 @@ import uuid
 from pathlib import Path
 
 import httpx
+from fastapi import HTTPException
 
 from app.core.config import settings
 from app.schemas.comfy import ComfyGenerationResult
@@ -63,7 +64,7 @@ class ComfyClient:
             (debug_dir / "last_comfy_history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
             return history
 
-    async def poll_until_complete(self, prompt_id: str, client_id: str, *, max_attempts: int = 30, interval_seconds: float = 1.5) -> ComfyGenerationResult:
+    async def poll_until_complete(self, prompt_id: str, client_id: str, workflow: dict | None = None, *, max_attempts: int = 30, interval_seconds: float = 1.5) -> ComfyGenerationResult:
         import asyncio
 
         last_history = {}
@@ -72,7 +73,7 @@ class ComfyClient:
             last_history = history
             prompt_history = history.get(prompt_id) or history.get(str(prompt_id)) or {}
             outputs = prompt_history.get("outputs", {})
-            output_files = self._extract_output_images(outputs)
+            output_files = self._extract_output_images(outputs, workflow)
             if output_files:
                 return ComfyGenerationResult(
                     prompt_id=str(prompt_id),
@@ -91,8 +92,9 @@ class ComfyClient:
             raw_history=last_history,
         )
 
-    def _extract_output_images(self, outputs: dict) -> list[dict]:
+    def _extract_output_images(self, outputs: dict, workflow: dict | None = None) -> list[dict]:
         preferred_titles = {"save image", "save image w/metadata"}
+        preferred_node_ids = self._preferred_output_node_ids(workflow)
         preferred_images: list[dict] = []
         fallback_images: list[dict] = []
 
@@ -102,7 +104,7 @@ class ComfyClient:
                 continue
             meta = node_output.get("_meta", {}) or {}
             title = str(meta.get("title", "")).strip().lower()
-            target = preferred_images if title in preferred_titles else fallback_images
+            target = preferred_images if (title in preferred_titles or str(node_id) in preferred_node_ids) else fallback_images
             for image in images:
                 filename = image.get("filename")
                 if not filename:
@@ -118,6 +120,17 @@ class ComfyClient:
 
         return preferred_images or fallback_images
 
+    def _preferred_output_node_ids(self, workflow: dict | None) -> set[str]:
+        if not isinstance(workflow, dict):
+            return set()
+        preferred = set()
+        for node_id, node in workflow.items():
+            class_type = node.get("class_type")
+            title = str((node.get("_meta") or {}).get("title", "")).strip().lower()
+            if class_type in {"SaveImage", "Save Image w/Metadata"} or title in {"save image", "save image w/metadata"}:
+                preferred.add(str(node_id))
+        return preferred
+
     async def download_image(self, filename: str, subfolder: str = "", folder_type: str = "output") -> Path:
         params = {"filename": filename, "subfolder": subfolder, "type": folder_type}
         async with httpx.AsyncClient(timeout=60) as client:
@@ -132,14 +145,9 @@ class ComfyClient:
         try:
             queued = await self.queue_prompt(workflow)
             prompt_id = queued.get("prompt_id")
-            result = await self.poll_until_complete(str(prompt_id), queued["client_id"])
+            result = await self.poll_until_complete(str(prompt_id), queued["client_id"], workflow)
             if result.status != "completed" or not result.output_files:
-                return self.mock_output_path(), {
-                    "queued": queued,
-                    "history": result.raw_history,
-                    "mode": "mock-fallback",
-                    "reason": "No downloadable ComfyUI output was produced",
-                }
+                raise RuntimeError("No downloadable ComfyUI output was produced")
             selected = result.output_files[0]
             downloaded = await self.download_image(
                 selected["filename"],
@@ -157,10 +165,7 @@ class ComfyClient:
             debug_dir = settings.data_dir / "debug"
             debug_dir.mkdir(parents=True, exist_ok=True)
             (debug_dir / "last_comfy_error.txt").write_text(f"{type(exc).__name__}: {exc}", encoding="utf-8")
-            return self.mock_output_path(), {
-                "mode": "mock-fallback",
-                "reason": f"ComfyUI request failed: {type(exc).__name__}: {exc}",
-            }
+            raise HTTPException(status_code=502, detail=f"ComfyUI request failed: {type(exc).__name__}: {exc}")
 
     async def generate_and_download_with_debug(self, workflow: dict) -> tuple[Path, dict]:
         return await self.generate_and_download(workflow)
