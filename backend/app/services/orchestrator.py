@@ -1,6 +1,8 @@
 import json
 from datetime import datetime
+from pathlib import Path
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PostStatus, PromptRecord
@@ -42,6 +44,9 @@ class GenerationOrchestrator:
             seed=request.seed,
         )
         generated_path, comfy_metadata = await self.comfy.generate_and_download(workflow)
+        generated_path_obj = Path(generated_path)
+        if comfy_metadata.get("mode") == "mock-fallback" or generated_path_obj.name == "mock-image.txt":
+            raise HTTPException(status_code=502, detail=comfy_metadata.get("reason") or "ComfyUI generation did not produce an importable image")
 
         metadata = {
             "theme": request.theme,
