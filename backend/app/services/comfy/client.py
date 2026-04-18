@@ -68,12 +68,7 @@ class ComfyClient:
             last_history = history
             prompt_history = history.get(prompt_id) or history.get(str(prompt_id)) or {}
             outputs = prompt_history.get("outputs", {})
-            output_files: list[str] = []
-            for node_output in outputs.values():
-                for image in node_output.get("images", []):
-                    filename = image.get("filename")
-                    if filename:
-                        output_files.append(filename)
+            output_files = self._extract_output_images(outputs)
             if output_files:
                 return ComfyGenerationResult(
                     prompt_id=str(prompt_id),
@@ -91,6 +86,32 @@ class ComfyClient:
             output_files=[],
             raw_history=last_history,
         )
+
+    def _extract_output_images(self, outputs: dict) -> list[dict]:
+        preferred_titles = {"save image", "save image w/metadata"}
+        preferred_images: list[dict] = []
+        fallback_images: list[dict] = []
+
+        for node_id, node_output in outputs.items():
+            images = node_output.get("images", [])
+            if not images:
+                continue
+            meta = node_output.get("_meta", {}) or {}
+            title = str(meta.get("title", "")).strip().lower()
+            target = preferred_images if title in preferred_titles else fallback_images
+            for image in images:
+                filename = image.get("filename")
+                if not filename:
+                    continue
+                target.append({
+                    "node_id": str(node_id),
+                    "title": title,
+                    "filename": filename,
+                    "subfolder": image.get("subfolder", ""),
+                    "type": image.get("type", "output"),
+                })
+
+        return preferred_images or fallback_images
 
     async def download_image(self, filename: str, subfolder: str = "", folder_type: str = "output") -> Path:
         params = {"filename": filename, "subfolder": subfolder, "type": folder_type}
@@ -114,8 +135,18 @@ class ComfyClient:
                     "mode": "mock-fallback",
                     "reason": "No downloadable ComfyUI output was produced",
                 }
-            downloaded = await self.download_image(result.output_files[0])
-            return downloaded, {"queued": queued, "history": result.raw_history, "mode": "comfyui-live"}
+            selected = result.output_files[0]
+            downloaded = await self.download_image(
+                selected["filename"],
+                subfolder=selected.get("subfolder", ""),
+                folder_type=selected.get("type", "output"),
+            )
+            return downloaded, {
+                "queued": queued,
+                "history": result.raw_history,
+                "mode": "comfyui-live",
+                "selected_output": selected,
+            }
         except Exception as exc:
             debug_dir = settings.data_dir / "debug"
             debug_dir.mkdir(parents=True, exist_ok=True)
