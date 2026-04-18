@@ -1,6 +1,5 @@
 from pathlib import Path
 
-from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,7 +17,7 @@ class Settings(BaseSettings):
     llm_provider: str = "mock"
     llm_model: str = "draft-captioner-v1"
     comfy_social_api_key: str | None = None
-    comfy_social_allowed_origins: list[str] = Field(default_factory=lambda: ["http://127.0.0.1:4173", "http://localhost:4173"])
+    comfy_social_allowed_origins_raw: str = "http://127.0.0.1:4173,http://localhost:4173"
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -26,6 +25,10 @@ class Settings(BaseSettings):
         extra="ignore",
         env_prefix="",
     )
+
+    @property
+    def comfy_social_allowed_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.comfy_social_allowed_origins_raw.split(',') if origin.strip()]
 
 
 settings = Settings()

@@ -66,9 +66,9 @@ This starts both the backend and frontend together.
 ### Secure tailnet setup
 1. Copy `backend/.env.example` to `backend/.env`
 2. Set a long random `COMFY_SOCIAL_API_KEY`
-3. Set `COMFY_SOCIAL_ALLOWED_ORIGINS` to the exact frontend origins you use, for example:
+3. Set `COMFY_SOCIAL_ALLOWED_ORIGINS_RAW` to the exact frontend origins you use, for example:
 ```env
-COMFY_SOCIAL_ALLOWED_ORIGINS=http://100.116.24.72:4173,http://127.0.0.1:4173,http://localhost:4173
+COMFY_SOCIAL_ALLOWED_ORIGINS_RAW=http://100.116.24.72:4173,http://127.0.0.1:4173,http://localhost:4173
 ```
 4. `start.bat` now reads `backend/.env` and automatically passes `COMFY_SOCIAL_API_KEY` into the frontend as `VITE_API_KEY`
 5. If needed, you can still override the frontend backend URL manually before launch:
