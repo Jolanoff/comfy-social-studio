@@ -9,11 +9,12 @@ from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, Pro
 from app.schemas.posts import DraftResponse, GenerateRequest, ReviewUpdate
 from app.services.orchestrator import GenerationOrchestrator
 
+health_router = APIRouter()
 router = APIRouter(dependencies=[Depends(require_api_key)])
 orchestrator = GenerationOrchestrator()
 
 
-@router.get("/health", dependencies=[])
+@health_router.get("/health")
 def healthcheck():
     return {"status": "ok"}
 
