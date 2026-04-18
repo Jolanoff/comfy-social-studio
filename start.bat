@@ -6,10 +6,12 @@ cd /d "%~dp0"
 set "BACKEND_DIR=%CD%\backend"
 set "FRONTEND_DIR=%CD%\frontend"
 set "VENV_DIR=%BACKEND_DIR%\.venv"
-set "API_HOST=127.0.0.1"
+set "API_HOST=0.0.0.0"
 set "API_PORT=8000"
-set "WEB_HOST=127.0.0.1"
+set "WEB_HOST=0.0.0.0"
 set "WEB_PORT=4173"
+set "DISPLAY_API_HOST=127.0.0.1"
+set "DISPLAY_WEB_HOST=127.0.0.1"
 
 echo Starting Comfy Social Studio...
 
@@ -51,8 +53,10 @@ if not exist "%FRONTEND_DIR%\node_modules" (
 )
 
 echo.
-echo Backend:  http://%API_HOST%:%API_PORT%
-echo Frontend: http://%WEB_HOST%:%WEB_PORT%
+echo Backend local:    http://%DISPLAY_API_HOST%:%API_PORT%
+echo Frontend local:   http://%DISPLAY_WEB_HOST%:%WEB_PORT%
+echo Backend tailnet:  http://YOUR-TAILSCALE-IP:%API_PORT%
+echo Frontend tailnet: http://YOUR-TAILSCALE-IP:%WEB_PORT%
 echo.
 echo Opening backend and frontend in separate windows...
 echo.
