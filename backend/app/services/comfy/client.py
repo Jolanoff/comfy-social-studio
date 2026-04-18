@@ -147,7 +147,28 @@ class ComfyClient:
                 "history": result.raw_history,
                 "mode": "comfyui-live",
                 "selected_output": selected,
+                "downloaded_to": str(downloaded),
             }
+        except Exception as exc:
+            debug_dir = settings.data_dir / "debug"
+            debug_dir.mkdir(parents=True, exist_ok=True)
+            (debug_dir / "last_comfy_error.txt").write_text(f"{type(exc).__name__}: {exc}", encoding="utf-8")
+            return self.mock_output_path(), {
+                "mode": "mock-fallback",
+                "reason": f"ComfyUI request failed: {type(exc).__name__}: {exc}",
+            }
+
+    async def generate_and_download_with_debug(self, workflow: dict) -> tuple[Path, dict]:
+        return await self.generate_and_download(workflow)
+-
+-        except Exception as exc:
+-            debug_dir = settings.data_dir / "debug"
+-            debug_dir.mkdir(parents=True, exist_ok=True)
+-            (debug_dir / "last_comfy_error.txt").write_text(f"{type(exc).__name__}: {exc}", encoding="utf-8")
+-            return self.mock_output_path(), {
+-                "mode": "mock-fallback",
+-                "reason": f"ComfyUI request failed: {type(exc).__name__}: {exc}",
+-            }
         except Exception as exc:
             debug_dir = settings.data_dir / "debug"
             debug_dir.mkdir(parents=True, exist_ok=True)
