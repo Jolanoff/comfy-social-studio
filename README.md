@@ -49,7 +49,30 @@ It prepares platform-ready draft payloads and scheduling metadata, but does not 
 
 ## Run locally
 
-### Backend
+### One click
+```bash
+./start.sh
+```
+
+This starts both the backend and frontend together.
+
+Modes:
+```bash
+./start.sh local   # local Python + npm
+./start.sh docker  # Docker Compose
+./start.sh auto    # local first, then Docker fallback
+```
+
+Default URLs:
+- Backend: `http://127.0.0.1:8000`
+- Frontend: `http://127.0.0.1:4173`
+
+You can override them if needed:
+```bash
+API_PORT=8001 WEB_PORT=4174 ./start.sh
+```
+
+### Manual backend
 ```bash
 cd backend
 python3 -m venv .venv
@@ -58,7 +81,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-### Frontend
+### Manual frontend
 ```bash
 cd frontend
 npm install
