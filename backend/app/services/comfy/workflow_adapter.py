@@ -60,9 +60,35 @@ class WorkflowAdapter:
                     self._set_widget_value(node, "seed", seed)
             return updated
         updated = deepcopy(workflow)
-        for node in updated.values():
+        for node_id, node in updated.items():
             inputs = node.get("inputs", {})
-            if "text" in inputs:
+            title = ((node.get("_meta") or {}).get("title") or "").upper()
+            class_type = node.get("class_type")
+
+            if class_type == "ImpactWildcardEncode" and title == self.POSITIVE_NODE_TITLE:
+                if positive_prompt:
+                    inputs["populated_text"] = positive_prompt
+                    inputs["wildcard_text"] = ""
+            elif class_type == "ImpactWildcardEncode" and title == self.NEGATIVE_NODE_TITLE:
+                if negative_prompt:
+                    inputs["populated_text"] = negative_prompt
+                    inputs["wildcard_text"] = negative_prompt
+            elif class_type in {"easy int", "PrimitiveInt"}:
+                if title == self.WIDTH_NODE_TITLE and width is not None:
+                    inputs["value"] = width
+                elif title == self.HEIGHT_NODE_TITLE and height is not None:
+                    inputs["value"] = height
+            elif class_type == "EmptyLatentImage":
+                if width is not None:
+                    inputs["width"] = width
+                if height is not None:
+                    inputs["height"] = height
+            elif class_type == "KSampler":
+                if cfg is not None:
+                    inputs["cfg"] = cfg
+                if seed is not None:
+                    inputs["seed"] = seed
+            elif "text" in inputs:
                 inputs["text"] = positive_prompt
         return updated
 

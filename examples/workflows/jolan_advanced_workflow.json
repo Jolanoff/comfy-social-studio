@@ -1,634 +1,425 @@
 {
-  "id": "0ad08049-9a8d-4097-a44d-bf7847831d0f",
-  "revision": 0,
-  "last_node_id": 502,
-  "last_link_id": 1252,
-  "nodes": [
-    {
-      "id": 5,
-      "type": "EmptyLatentImage",
-      "pos": [
-        423.3537000000004,
-        -143.32960000000034
+  "3": {
+    "inputs": {
+      "seed": [
+        "453",
+        0
       ],
-      "size": [
-        315,
-        106
+      "steps": [
+        "448",
+        0
       ],
-      "flags": {
-        "collapsed": true
-      },
-      "order": 12,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "width",
-          "type": "INT",
-          "widget": {
-            "name": "width"
-          },
-          "link": 1172
-        },
-        {
-          "name": "height",
-          "type": "INT",
-          "widget": {
-            "name": "height"
-          },
-          "link": 1173
-        },
-        {
-          "name": "batch_size",
-          "type": "INT",
-          "widget": {
-            "name": "batch_size"
-          },
-          "link": 1174
-        }
+      "cfg": [
+        "449",
+        0
       ],
-      "outputs": [
-        {
-          "name": "LATENT",
-          "type": "LATENT",
-          "slot_index": 0,
-          "links": [
-            2
-          ]
-        }
+      "sampler_name": "euler_ancestral",
+      "scheduler": "karras",
+      "denoise": 1,
+      "model": [
+        "13",
+        0
       ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.18.1",
-        "Node name for S&R": "EmptyLatentImage"
-      },
-      "widgets_values": [
-        512,
-        512,
+      "positive": [
+        "11",
+        2
+      ],
+      "negative": [
+        "13",
+        2
+      ],
+      "latent_image": [
+        "5",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "4": {
+    "inputs": {
+      "ckpt_name": [
+        "10",
+        0
+      ]
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "Load Checkpoint"
+    }
+  },
+  "5": {
+    "inputs": {
+      "width": [
+        "447",
+        0
+      ],
+      "height": [
+        "446",
+        0
+      ],
+      "batch_size": [
+        "450",
+        0
+      ]
+    },
+    "class_type": "EmptyLatentImage",
+    "_meta": {
+      "title": "Empty Latent Image"
+    }
+  },
+  "8": {
+    "inputs": {
+      "samples": [
+        "3",
+        0
+      ],
+      "vae": [
+        "497",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "10": {
+    "inputs": {
+      "ckpt_name": "pornmasterAnime_ilV5.safetensors"
+    },
+    "class_type": "easy ckptNames",
+    "_meta": {
+      "title": "Ckpt Names"
+    }
+  },
+  "11": {
+    "inputs": {
+      "wildcard_text": "",
+      "populated_text": "masterpiece, dynamic pose, dynamic composition, BREAK, (1boy:1.3), (male focus:1.25)(solo:1.5, (1 young boy, male [child|teenager]), masculine focus, skinny), BREAK, (dark brown hair, (moles), (curly hair):2, (mini mullet), short hair, dark green eyes), post apocalyptic,  dirty, googles on head, scars, dog collar, ring collar, foreshortening, three-quarter view, yaoi, nude, penis, cum on body, cummy dick, barefoot,Soles,legs up,toes, full body,tentacle in mouth, cum, cum in assoral,sucking,sucking tentacle, deep throat, sweat, tears, tentacle sex, tentacles, large insertion, stomach bulge,cheek bulge,spread legs",
+      "mode": "populate",
+      "Select to add LoRA": "Select the LoRA to add to the text",
+      "Select to add Wildcard": "Select the Wildcard to add to the text",
+      "seed": 552568423835719,
+      "model": [
+        "12",
+        0
+      ],
+      "clip": [
+        "12",
         1
       ]
     },
-    {
-      "id": 10,
-      "type": "easy ckptNames",
-      "pos": [
-        378.1157300000001,
-        -305.1082199999996
-      ],
-      "size": [
-        270,
-        58
-      ],
-      "flags": {
-        "pinned": true
+    "class_type": "ImpactWildcardEncode",
+    "_meta": {
+      "title": "POSITIVE"
+    }
+  },
+  "12": {
+    "inputs": {
+      "PowerLoraLoaderHeaderWidget": {
+        "type": "PowerLoraLoaderHeaderWidget"
       },
-      "order": 0,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "ckpt_name",
-          "type": "*",
-          "links": [
-            10,
-            1247
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfyui-easy-use",
-        "ver": "8ba21d0b442002e66389d6e87faf828bfe05b2ad",
-        "Node name for S&R": "easy ckptNames"
+      "lora_1": {
+        "on": true,
+        "lora": "SDXL\\dmd2_sdxl_4step_lora.safetensors",
+        "strength": 0.7
       },
-      "widgets_values": [
-        "pornmasterAnime_ilV5.safetensors"
-      ],
-      "color": "#323",
-      "bgcolor": "#535"
-    },
-    {
-      "id": 446,
-      "type": "easy int",
-      "pos": [
-        665.9773014754742,
-        -307.1689644036093
-      ],
-      "size": [
-        210,
-        58
-      ],
-      "flags": {
-        "collapsed": false,
-        "pinned": true
+      "lora_2": {
+        "on": true,
+        "lora": "SDXL\\add-detail-xl.safetensors",
+        "strength": 0.35
       },
-      "order": 1,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "label": "int",
-          "name": "int",
-          "type": "INT",
-          "links": [
-            1173,
-            1252
-          ]
-        }
+      "➕ Add Lora": "",
+      "model": [
+        "4",
+        0
       ],
-      "title": "Height",
-      "properties": {
-        "cnr_id": "comfyui-easy-use",
-        "ver": "44f067632352c449263e11f0d9b708c9fd30e989",
-        "Node name for S&R": "easy int",
-        "aux_id": "yolain/ComfyUI-Easy-Use",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "value": true
-          }
-        }
-      },
-      "widgets_values": [
-        1152
-      ],
-      "color": "#323",
-      "bgcolor": "#535",
-      "shape": 1
-    },
-    {
-      "id": 447,
-      "type": "easy int",
-      "pos": [
-        895.8773014754745,
-        -307.0789644036094
-      ],
-      "size": [
-        210,
-        58
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 2,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "label": "int",
-          "name": "int",
-          "type": "INT",
-          "links": [
-            1172,
-            1251
-          ]
-        }
-      ],
-      "title": "Width",
-      "properties": {
-        "cnr_id": "comfyui-easy-use",
-        "ver": "44f067632352c449263e11f0d9b708c9fd30e989",
-        "Node name for S&R": "easy int",
-        "aux_id": "yolain/ComfyUI-Easy-Use",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "value": true
-          }
-        }
-      },
-      "widgets_values": [
-        768
-      ],
-      "color": "#323",
-      "bgcolor": "#535",
-      "shape": 1
-    },
-    {
-      "id": 449,
-      "type": "PrimitiveFloat",
-      "pos": [
-        894.0873014754745,
-        -199.3689644036098
-      ],
-      "size": [
-        210,
-        58
-      ],
-      "flags": {
-        "collapsed": false,
-        "pinned": true
-      },
-      "order": 3,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "label": "FLOAT",
-          "name": "FLOAT",
-          "type": "FLOAT",
-          "links": [
-            1176,
-            1190,
-            1191,
-            1246
-          ]
-        }
-      ],
-      "title": "CFG Value",
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.3.29",
-        "Node name for S&R": "PrimitiveFloat",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "value": true
-          }
-        }
-      },
-      "widgets_values": [
-        1
-      ],
-      "color": "#323",
-      "bgcolor": "#535",
-      "shape": 1
-    },
-    {
-      "id": 450,
-      "type": "easy int",
-      "pos": [
-        672.8573014754744,
-        -90.09896440361015
-      ],
-      "size": [
-        210,
-        58
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 4,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "label": "int",
-          "name": "int",
-          "type": "INT",
-          "links": [
-            1174
-          ]
-        }
-      ],
-      "title": "Batch Size",
-      "properties": {
-        "cnr_id": "comfyui-easy-use",
-        "ver": "717092a3ceb51c474b5b3f77fc188979f0db9d67",
-        "Node name for S&R": "easy int",
-        "aux_id": "yolain/ComfyUI-Easy-Use",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "value": true
-          }
-        }
-      },
-      "widgets_values": [
-        1
-      ],
-      "color": "#323",
-      "bgcolor": "#535",
-      "shape": 1
-    },
-    {
-      "id": 454,
-      "type": "CLIPSetLastLayer",
-      "pos": [
-        902.142559806654,
-        -99.73732537324298
-      ],
-      "size": [
-        210,
-        58.47743606567383
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 14,
-      "mode": 0,
-      "inputs": [
-        {
-          "label": "clip",
-          "name": "clip",
-          "type": "CLIP",
-          "link": 1184
-        }
-      ],
-      "outputs": [
-        {
-          "label": "CLIP",
-          "name": "CLIP",
-          "type": "CLIP",
-          "slot_index": 0,
-          "links": [
-            1185
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.3.26",
-        "Node name for S&R": "CLIPSetLastLayer",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "stop_at_clip_layer": true
-          }
-        }
-      },
-      "widgets_values": [
-        -2
-      ],
-      "color": "#432",
-      "bgcolor": "#653",
-      "shape": 1
-    },
-    {
-      "id": 15,
-      "type": "UltralyticsDetectorProvider",
-      "pos": [
-        1096.490872093751,
-        214.8721750000003
-      ],
-      "size": [
-        279.0767578125,
-        78
-      ],
-      "flags": {
-        "collapsed": true
-      },
-      "order": 5,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "BBOX_DETECTOR",
-          "type": "BBOX_DETECTOR",
-          "links": [
-            27
-          ]
-        },
-        {
-          "name": "SEGM_DETECTOR",
-          "type": "SEGM_DETECTOR",
-          "links": null
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfyui-impact-subpack",
-        "ver": "1.3.5",
-        "Node name for S&R": "UltralyticsDetectorProvider"
-      },
-      "widgets_values": [
-        "bbox/hand_yolov8s.pt"
+      "clip": [
+        "454",
+        0
       ]
     },
-    {
-      "id": 8,
-      "type": "VAEDecode",
-      "pos": [
-        1421.3180991735562,
-        165.80661157024738
+    "class_type": "Power Lora Loader (rgthree)",
+    "_meta": {
+      "title": "Power Lora Loader (rgthree)"
+    }
+  },
+  "13": {
+    "inputs": {
+      "wildcard_text": "cleavage, cleavage cutout, (particles, adversarial_noise:1.2), multiple views, multiple angle, split view, grid view, two shot, outside border, picture frame, framed, border, letterboxed, pillarboxed, 2koma, modern, recent, old, oldest, cartoon, graphic, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured, long body, lowres, bad anatomy, bad hands, missing fingers, extra fingers, 6 fingers, 4 fingers, bad feet, 6 toes, 4 toes, extra digits, extra toe, missing toe, fewer digits, cropped, very displeasing, (worst quality, bad quality:1.2), sketch, jpeg artifacts, signature, watermark, username, (censored, bar_censor, mosaic_censor:1.2), simple background, conjoined, bad ai-generated, body hair,\nembedding:NEGATIVE_HANDS, embedding:lazyneg, ",
+      "populated_text": "cleavage, cleavage cutout, (particles, adversarial_noise:1.2), multiple views, multiple angle, split view, grid view, two shot, outside border, picture frame, framed, border, letterboxed, pillarboxed, 2koma, modern, recent, old, oldest, cartoon, graphic, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured, long body, lowres, bad anatomy, bad hands, missing fingers, extra fingers, 6 fingers, 4 fingers, bad feet, 6 toes, 4 toes, extra digits, extra toe, missing toe, fewer digits, cropped, very displeasing, (worst quality, bad quality:1.2), sketch, jpeg artifacts, signature, watermark, username, (censored, bar_censor, mosaic_censor:1.2), simple background, conjoined, bad ai-generated, body hair,\nembedding:NEGATIVE_HANDS, embedding:lazyneg, ",
+      "mode": "populate",
+      "Select to add LoRA": "Select the LoRA to add to the text",
+      "Select to add Wildcard": "Select the Wildcard to add to the text",
+      "seed": 976443793126296,
+      "model": [
+        "11",
+        0
       ],
-      "size": [
-        210,
-        46
-      ],
-      "flags": {},
-      "order": 21,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "samples",
-          "type": "LATENT",
-          "link": 7
-        },
-        {
-          "name": "vae",
-          "type": "VAE",
-          "link": 1237
-        }
-      ],
-      "outputs": [
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "slot_index": 0,
-          "links": [
-            1168
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.18.1",
-        "Node name for S&R": "VAEDecode"
-      },
-      "widgets_values": []
+      "clip": [
+        "11",
+        1
+      ]
     },
-    {
-      "id": 455,
-      "type": "PreviewImage",
-      "pos": [
-        1063.2230302307585,
-        377.25853640887414
+    "class_type": "ImpactWildcardEncode",
+    "_meta": {
+      "title": "NEGATIVE"
+    }
+  },
+  "14": {
+    "inputs": {
+      "wildcard": "",
+      "Select to add LoRA": "Select the LoRA to add to the text",
+      "Select to add Wildcard": "Select the Wildcard to add to the text",
+      "model": [
+        "13",
+        0
       ],
-      "size": [
-        478.75599999999963,
-        747.5669999999994
+      "clip": [
+        "13",
+        1
       ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 23,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "images",
-          "type": "IMAGE",
-          "link": 1192
-        }
+      "vae": [
+        "497",
+        0
       ],
-      "outputs": [],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.18.1",
-        "Node name for S&R": "PreviewImage"
-      },
-      "widgets_values": [],
-      "color": "#432",
-      "bgcolor": "#653"
+      "positive": [
+        "11",
+        2
+      ],
+      "negative": [
+        "13",
+        2
+      ],
+      "bbox_detector": [
+        "15",
+        0
+      ]
     },
-    {
-      "id": 452,
-      "type": "VAEDecode",
-      "pos": [
-        1747.9601566121585,
-        144.34938659915622
-      ],
-      "size": [
-        210,
-        46
-      ],
-      "flags": {},
-      "order": 25,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "samples",
-          "type": "LATENT",
-          "link": 1181
-        },
-        {
-          "name": "vae",
-          "type": "VAE",
-          "link": 1240
-        }
-      ],
-      "outputs": [
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "slot_index": 0,
-          "links": [
-            1189
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.18.1",
-        "Node name for S&R": "VAEDecode"
-      },
-      "widgets_values": []
+    "class_type": "ToDetailerPipe",
+    "_meta": {
+      "title": "ToDetailerPipe"
+    }
+  },
+  "15": {
+    "inputs": {
+      "model_name": "bbox/hand_yolov8s.pt"
     },
-    {
-      "id": 12,
-      "type": "Power Lora Loader (rgthree)",
-      "pos": [
-        -72.0638009374998,
-        -365.0783219999998
+    "class_type": "UltralyticsDetectorProvider",
+    "_meta": {
+      "title": "UltralyticsDetectorProvider"
+    }
+  },
+  "444": {
+    "inputs": {
+      "model_name": "realesrganX4plusAnime_v1.pt",
+      "rescale_after_model": true,
+      "rescale_method": "nearest-exact",
+      "rescale": "to Width/Height",
+      "percent": 50,
+      "width": 1152,
+      "height": 1728,
+      "longer_side": 1024,
+      "crop": "disabled",
+      "image_output": "Hide",
+      "link_id": 0,
+      "save_prefix": "ComfyUI",
+      "image": [
+        "8",
+        0
       ],
-      "size": [
-        405.37730551136394,
-        457
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 16,
-      "mode": 0,
-      "inputs": [
-        {
-          "dir": 3,
-          "name": "model",
-          "type": "MODEL",
-          "link": 12
-        },
-        {
-          "dir": 3,
-          "name": "clip",
-          "type": "CLIP",
-          "link": 1185
-        }
-      ],
-      "outputs": [
-        {
-          "dir": 4,
-          "name": "MODEL",
-          "shape": 3,
-          "type": "MODEL",
-          "links": [
-            14
-          ]
-        },
-        {
-          "dir": 4,
-          "name": "CLIP",
-          "shape": 3,
-          "type": "CLIP",
-          "links": [
-            15
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "rgthree-comfy",
-        "ver": "8ff50e4521881eca1fe26aec9615fc9362474931",
-        "Show Strengths": "Single Strength",
-        "Match": ""
-      },
-      "widgets_values": [
-        {},
-        {
-          "type": "PowerLoraLoaderHeaderWidget"
-        },
-        {
-          "on": true,
-          "lora": "SDXL\\dmd2_sdxl_4step_lora.safetensors",
-          "strength": 0.7,
-          "strengthTwo": null
-        },
-        {
-          "on": true,
-          "lora": "SDXL\\add-detail-xl.safetensors",
-          "strength": 0.35,
-          "strengthTwo": null
-        },
-        {},
-        ""
-      ],
-      "color": "#233",
-      "bgcolor": "#355"
+      "vae": [
+        "497",
+        0
+      ]
     },
-    {
-      "id": 489,
-      "type": "Image Comparer (rgthree)",
-      "pos": [
-        1561.7769731572448,
-        377.29489648320373
+    "class_type": "easy hiresFix",
+    "_meta": {
+      "title": "HiresFix"
+    }
+  },
+  "446": {
+    "inputs": {
+      "value": 1152
+    },
+    "class_type": "easy int",
+    "_meta": {
+      "title": "Height"
+    }
+  },
+  "447": {
+    "inputs": {
+      "value": 768
+    },
+    "class_type": "easy int",
+    "_meta": {
+      "title": "Width"
+    }
+  },
+  "448": {
+    "inputs": {
+      "value": 8
+    },
+    "class_type": "easy int",
+    "_meta": {
+      "title": "Steps Base"
+    }
+  },
+  "449": {
+    "inputs": {
+      "value": 1
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "CFG Value"
+    }
+  },
+  "450": {
+    "inputs": {
+      "value": 1
+    },
+    "class_type": "easy int",
+    "_meta": {
+      "title": "Batch Size"
+    }
+  },
+  "451": {
+    "inputs": {
+      "seed": [
+        "453",
+        0
       ],
-      "size": [
-        474.1749843749998,
-        736.6189999999999
+      "steps": 8,
+      "cfg": 1,
+      "sampler_name": "euler_ancestral",
+      "scheduler": "karras",
+      "denoise": 0.5,
+      "model": [
+        "13",
+        0
       ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 29,
-      "mode": 0,
-      "inputs": [
-        {
-          "dir": 3,
-          "name": "image_a",
-          "type": "IMAGE",
-          "link": 1227
-        },
-        {
-          "dir": 3,
-          "name": "image_b",
-          "type": "IMAGE",
-          "link": 1228
-        }
+      "positive": [
+        "11",
+        2
       ],
-      "outputs": [],
-      "title": "before and after detailer",
-      "properties": {
-        "cnr_id": "rgthree-comfy",
-        "ver": "8ff50e4521881eca1fe26aec9615fc9362474931",
-        "comparer_mode": "Slide"
-      },
-      "widgets_values": [
-        [
+      "negative": [
+        "13",
+        2
+      ],
+      "latent_image": [
+        "444",
+        2
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "452": {
+    "inputs": {
+      "samples": [
+        "451",
+        0
+      ],
+      "vae": [
+        "497",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "453": {
+    "inputs": {
+      "seed": -1
+    },
+    "class_type": "Seed (rgthree)",
+    "_meta": {
+      "title": "Seed (rgthree)"
+    }
+  },
+  "454": {
+    "inputs": {
+      "stop_at_clip_layer": -2,
+      "clip": [
+        "4",
+        1
+      ]
+    },
+    "class_type": "CLIPSetLastLayer",
+    "_meta": {
+      "title": "CLIP Set Last Layer"
+    }
+  },
+  "455": {
+    "inputs": {
+      "images": [
+        "444",
+        1
+      ]
+    },
+    "class_type": "PreviewImage",
+    "_meta": {
+      "title": "Preview Image"
+    }
+  },
+  "485": {
+    "inputs": {
+      "mode": "Auto",
+      "reference_strength": 0.3,
+      "extract_palette": false,
+      "lock_input_image": true,
+      "ai_analysis": true,
+      "adjust_for_skin_tone": true,
+      "white_balance_strength": 0,
+      "enhancement_strength": 0.2,
+      "pop_factor": 0.7,
+      "effect_strength": 0.6,
+      "warmth": -0.05,
+      "vibrancy": 0.35,
+      "contrast": 0.25,
+      "brightness": -0.05,
+      "tint": 0,
+      "preset": "Anime Moody",
+      "variation": 0,
+      "lift": 0,
+      "gamma": 0,
+      "gain": 0,
+      "noise": 0,
+      "skin_tone_adjustment": 0,
+      "sky_adjustment": 0,
+      "foliage_adjustment": 0,
+      "selective_hue_shift": 0,
+      "selective_saturation": 0,
+      "selective_strength": 1,
+      "colorize_strength": 0.8,
+      "skin_warmth": 0.3,
+      "sky_saturation": 0.6,
+      "vegetation_green": 0.5,
+      "sepia_tone": 0,
+      "colorize_mode": "deep_learning",
+      "force_colorize": false,
+      "use_gpu": true,
+      "image": [
+        "442:378",
+        0
+      ]
+    },
+    "class_type": "EasyColorCorrection",
+    "_meta": {
+      "title": "Color Corrector"
+    }
+  },
+  "489": {
+    "inputs": {
+      "rgthree_comparer": {
+        "images": [
           {
             "name": "A",
             "selected": true,
@@ -640,3705 +431,311 @@
             "url": "/api/view?filename=rgthree.compare._temp_jftma_00002_.png&type=temp&subfolder=&rand=0.7208409376723427"
           }
         ]
-      ],
-      "color": "#432",
-      "bgcolor": "#653"
-    },
-    {
-      "id": 485,
-      "type": "EasyColorCorrection",
-      "pos": [
-        2069.308291694264,
-        -334.1742322894677
-      ],
-      "size": [
-        356.2306727272728,
-        934
-      ],
-      "flags": {
-        "pinned": true
       },
-      "order": 28,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 1222
-        },
-        {
-          "name": "reference_image",
-          "shape": 7,
-          "type": "IMAGE",
-          "link": null
-        },
-        {
-          "name": "mask",
-          "shape": 7,
-          "type": "MASK",
-          "link": null
-        }
+      "image_a": [
+        "485",
+        0
       ],
-      "outputs": [
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "links": [
-            1227,
-            1230,
-            1244
-          ]
-        },
-        {
-          "name": "palette_data",
-          "type": "STRING",
-          "links": null
-        },
-        {
-          "name": "histogram",
-          "type": "IMAGE",
-          "links": null
-        },
-        {
-          "name": "palette_image",
-          "type": "IMAGE",
-          "links": null
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfyui-easycolorcorrector",
-        "ver": "1.2.5",
-        "Node name for S&R": "EasyColorCorrection",
-        "aux_id": "regiellis/ComfyUI-EasyColorCorrector"
-      },
-      "widgets_values": [
-        "Auto",
-        0.3,
-        false,
-        true,
-        true,
-        true,
-        0,
-        0.2,
-        0.7,
-        0.6,
-        -0.05,
-        0.35,
-        0.25,
-        -0.05,
-        0,
-        "Anime Moody",
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0.8,
-        0.3,
-        0.6,
-        0.5,
-        0,
-        "deep_learning",
-        false,
-        true
-      ],
-      "color": "#432",
-      "bgcolor": "#653"
-    },
-    {
-      "id": 490,
-      "type": "SaveImage",
-      "pos": [
-        1738.3827269685974,
-        -49.66099155868032
-      ],
-      "size": [
-        270,
-        58
-      ],
-      "flags": {
-        "collapsed": true,
-        "pinned": true
-      },
-      "order": 30,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "images",
-          "type": "IMAGE",
-          "link": 1230
-        }
-      ],
-      "outputs": [],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.18.1",
-        "Node name for S&R": "SaveImage"
-      },
-      "widgets_values": [
-        "ComfyUI"
-      ],
-      "color": "#232",
-      "bgcolor": "#353"
-    },
-    {
-      "id": 448,
-      "type": "easy int",
-      "pos": [
-        672.0096014754744,
-        -209.23176440361036
-      ],
-      "size": [
-        210,
-        58
-      ],
-      "flags": {},
-      "order": 6,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "label": "int",
-          "name": "int",
-          "type": "INT",
-          "links": [
-            1175,
-            1245
-          ]
-        }
-      ],
-      "title": "Steps Base",
-      "properties": {
-        "cnr_id": "comfyui-easy-use",
-        "ver": "44f067632352c449263e11f0d9b708c9fd30e989",
-        "Node name for S&R": "easy int",
-        "aux_id": "yolain/ComfyUI-Easy-Use",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "value": true
-          }
-        }
-      },
-      "widgets_values": [
-        8
-      ],
-      "color": "#323",
-      "bgcolor": "#535",
-      "shape": 1
-    },
-    {
-      "id": 14,
-      "type": "ToDetailerPipe",
-      "pos": [
-        1150.666949999999,
-        144.11803000000043
-      ],
-      "size": [
-        400,
-        296
-      ],
-      "flags": {
-        "collapsed": true
-      },
-      "order": 19,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "model",
-          "type": "MODEL",
-          "link": 22
-        },
-        {
-          "name": "clip",
-          "type": "CLIP",
-          "link": 23
-        },
-        {
-          "name": "vae",
-          "type": "VAE",
-          "link": 1236
-        },
-        {
-          "name": "positive",
-          "type": "CONDITIONING",
-          "link": 26
-        },
-        {
-          "name": "negative",
-          "type": "CONDITIONING",
-          "link": 25
-        },
-        {
-          "name": "bbox_detector",
-          "type": "BBOX_DETECTOR",
-          "link": 27
-        },
-        {
-          "name": "sam_model_opt",
-          "shape": 7,
-          "type": "SAM_MODEL",
-          "link": null
-        },
-        {
-          "name": "segm_detector_opt",
-          "shape": 7,
-          "type": "SEGM_DETECTOR",
-          "link": null
-        },
-        {
-          "name": "detailer_hook",
-          "shape": 7,
-          "type": "DETAILER_HOOK",
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "name": "detailer_pipe",
-          "type": "DETAILER_PIPE",
-          "links": [
-            1164
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfyui-impact-pack",
-        "ver": "8.28.2",
-        "Node name for S&R": "ToDetailerPipe"
-      },
-      "widgets_values": [
-        "",
-        "Select the LoRA to add to the text",
-        "Select Wildcard 🟢 Full Cache"
+      "image_b": [
+        "442:378",
+        0
       ]
     },
-    {
-      "id": 3,
-      "type": "KSampler",
-      "pos": [
-        1047.9484999999975,
-        67.23608000000056
-      ],
-      "size": [
-        315,
-        262
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 20,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "model",
-          "type": "MODEL",
-          "link": 18
-        },
-        {
-          "name": "positive",
-          "type": "CONDITIONING",
-          "link": 1242
-        },
-        {
-          "name": "negative",
-          "type": "CONDITIONING",
-          "link": 1243
-        },
-        {
-          "name": "latent_image",
-          "type": "LATENT",
-          "link": 2
-        },
-        {
-          "name": "seed",
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": 1183
-        },
-        {
-          "name": "steps",
-          "type": "INT",
-          "widget": {
-            "name": "steps"
-          },
-          "link": 1175
-        },
-        {
-          "name": "cfg",
-          "type": "FLOAT",
-          "widget": {
-            "name": "cfg"
-          },
-          "link": 1176
-        }
-      ],
-      "outputs": [
-        {
-          "name": "LATENT",
-          "type": "LATENT",
-          "slot_index": 0,
-          "links": [
-            7
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.18.1",
-        "Node name for S&R": "KSampler"
-      },
-      "widgets_values": [
-        122877785747905,
-        "randomize",
-        20,
-        8,
-        "euler_ancestral",
-        "karras",
-        1
-      ],
-      "color": "#223",
-      "bgcolor": "#335"
-    },
-    {
-      "id": 444,
-      "type": "easy hiresFix",
-      "pos": [
-        1377.1621661236375,
-        71.6206365580175
-      ],
-      "size": [
-        301.9760437011719,
-        266
-      ],
-      "flags": {
-        "collapsed": false,
-        "pinned": true
-      },
-      "order": 22,
-      "mode": 0,
-      "inputs": [
-        {
-          "label": "pipe",
-          "name": "pipe",
-          "shape": 7,
-          "type": "PIPE_LINE",
-          "link": null
-        },
-        {
-          "label": "image",
-          "name": "image",
-          "shape": 7,
-          "type": "IMAGE",
-          "link": 1168
-        },
-        {
-          "label": "vae",
-          "name": "vae",
-          "shape": 7,
-          "type": "VAE",
-          "link": 1238
-        }
-      ],
-      "outputs": [
-        {
-          "label": "pipe",
-          "name": "pipe",
-          "type": "PIPE_LINE",
-          "links": null
-        },
-        {
-          "label": "image",
-          "name": "image",
-          "type": "IMAGE",
-          "links": [
-            1192
-          ]
-        },
-        {
-          "label": "latent",
-          "name": "latent",
-          "type": "LATENT",
-          "links": [
-            1177
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfyui-easy-use",
-        "ver": "71c7865d2d3c934ccb99f24171e08ae5a81148ac",
-        "Node name for S&R": "easy hiresFix",
-        "aux_id": "yolain/ComfyUI-Easy-Use",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "crop": true,
-            "width": true,
-            "height": true,
-            "link_id": true,
-            "percent": true,
-            "rescale": true,
-            "model_name": true,
-            "longer_side": true,
-            "save_prefix": true,
-            "image_output": true,
-            "rescale_method": true,
-            "rescale_after_model": true
-          }
-        }
-      },
-      "widgets_values": [
-        "realesrganX4plusAnime_v1.pt",
-        true,
-        "nearest-exact",
-        "to Width/Height",
-        50,
-        1152,
-        1728,
-        1024,
-        "disabled",
-        "Hide",
-        0,
-        "ComfyUI"
-      ],
-      "color": "#323",
-      "bgcolor": "#535",
-      "shape": 1
-    },
-    {
-      "id": 451,
-      "type": "KSampler",
-      "pos": [
-        1695.9859752132093,
-        75.75877471260618
-      ],
-      "size": [
-        315,
-        262
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 24,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "model",
-          "type": "MODEL",
-          "link": 1180
-        },
-        {
-          "name": "positive",
-          "type": "CONDITIONING",
-          "link": 1179
-        },
-        {
-          "name": "negative",
-          "type": "CONDITIONING",
-          "link": 1178
-        },
-        {
-          "name": "latent_image",
-          "type": "LATENT",
-          "link": 1177
-        },
-        {
-          "name": "seed",
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": 1182
-        }
-      ],
-      "outputs": [
-        {
-          "name": "LATENT",
-          "type": "LATENT",
-          "slot_index": 0,
-          "links": [
-            1181
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.18.1",
-        "Node name for S&R": "KSampler"
-      },
-      "widgets_values": [
-        612539486272024,
-        "randomize",
-        8,
-        1,
-        "euler_ancestral",
-        "karras",
-        0.5
-      ],
-      "color": "#223",
-      "bgcolor": "#335"
-    },
-    {
-      "id": 4,
-      "type": "CheckpointLoaderSimple",
-      "pos": [
-        418.8202354545454,
-        -100.0068527272725
-      ],
-      "size": [
-        315,
-        98
-      ],
-      "flags": {
-        "collapsed": true
-      },
-      "order": 11,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "ckpt_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "ckpt_name"
-          },
-          "link": 10
-        }
-      ],
-      "outputs": [
-        {
-          "name": "MODEL",
-          "type": "MODEL",
-          "slot_index": 0,
-          "links": [
-            12
-          ]
-        },
-        {
-          "name": "CLIP",
-          "type": "CLIP",
-          "slot_index": 1,
-          "links": [
-            1184
-          ]
-        },
-        {
-          "name": "VAE",
-          "type": "VAE",
-          "slot_index": 2,
-          "links": [
-            1235
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.18.1",
-        "Node name for S&R": "CheckpointLoaderSimple"
-      },
-      "widgets_values": [
-        "moriIllustrious_v100.safetensors"
-      ]
-    },
-    {
-      "id": 495,
-      "type": "PrimitiveInt",
-      "pos": [
-        401.7547207846923,
-        -57.817706444554034
-      ],
-      "size": [
-        270,
-        82
-      ],
-      "flags": {
-        "collapsed": true
-      },
-      "order": 7,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "label": "INT",
-          "name": "INT",
-          "type": "INT",
-          "links": [
-            1232
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.3.45",
-        "Node name for S&R": "PrimitiveInt",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "value": true
-          }
-        }
-      },
-      "widgets_values": [
-        2,
-        "fixed"
-      ],
-      "color": "#323",
-      "bgcolor": "#535",
-      "shape": 1
-    },
-    {
-      "id": 496,
-      "type": "PrimitiveInt",
-      "pos": [
-        491.6988586880887,
-        -55.719032882868206
-      ],
-      "size": [
-        268.8832092285156,
-        82
-      ],
-      "flags": {
-        "collapsed": true
-      },
-      "order": 13,
-      "mode": 0,
-      "inputs": [
-        {
-          "label": "value",
-          "name": "value",
-          "type": "INT",
-          "widget": {
-            "name": "value"
-          },
-          "link": 1232
-        }
-      ],
-      "outputs": [
-        {
-          "label": "INT",
-          "name": "INT",
-          "type": "INT",
-          "links": [
-            1233
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.3.45",
-        "Node name for S&R": "PrimitiveInt",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "value": true
-          }
-        }
-      },
-      "widgets_values": [
-        1,
-        "fixed"
-      ],
-      "color": "#323",
-      "bgcolor": "#535",
-      "shape": 1
-    },
-    {
-      "id": 497,
-      "type": "ImpactSwitch",
-      "pos": [
-        419.820988396573,
-        -8.123048906379696
-      ],
-      "size": [
-        270,
-        162
-      ],
-      "flags": {
-        "collapsed": true
-      },
-      "order": 15,
-      "mode": 0,
-      "inputs": [
-        {
-          "label": "input1",
-          "name": "input1",
-          "shape": 7,
-          "type": "*",
-          "link": 1235
-        },
-        {
-          "label": "select",
-          "name": "select",
-          "type": "INT",
-          "widget": {
-            "name": "select"
-          },
-          "link": 1233
-        },
-        {
-          "label": "input2",
-          "name": "input2",
-          "type": "VAE",
-          "link": 1234
-        },
-        {
-          "label": "input3",
-          "name": "input3",
-          "type": "VAE",
-          "link": null
-        },
-        {
-          "name": "input4",
-          "type": "VAE",
-          "link": null
-        },
-        {
-          "name": "input5",
-          "type": "VAE",
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "label": "VAE",
-          "name": "selected_value",
-          "type": "*",
-          "links": [
-            1236,
-            1237,
-            1238,
-            1240
-          ]
-        },
-        {
-          "label": "selected_label",
-          "name": "selected_label",
-          "type": "STRING",
-          "links": null
-        },
-        {
-          "label": "selected_index",
-          "name": "selected_index",
-          "type": "INT",
-          "links": null
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfyui-impact-pack",
-        "ver": "e22f68fb97115b24ddf35d3d8801cc99fdb8af8d",
-        "Node name for S&R": "ImpactSwitch",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "select": true,
-            "sel_mode": true
-          }
-        }
-      },
-      "widgets_values": [
-        1,
-        false
-      ],
-      "color": "#323",
-      "bgcolor": "#535",
-      "shape": 1
-    },
-    {
-      "id": 453,
-      "type": "Seed (rgthree)",
-      "pos": [
-        358.92757630411853,
-        -140.8181533783028
-      ],
-      "size": [
-        303.76025390625,
-        130.3177032470703
-      ],
-      "flags": {
-        "collapsed": false,
-        "pinned": true
-      },
-      "order": 8,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "dir": 4,
-          "label": "SEED",
-          "name": "SEED",
-          "type": "INT",
-          "links": [
-            1182,
-            1183,
-            1186,
-            1187,
-            1250
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "rgthree-comfy",
-        "ver": "5dc53323e07a021038af9f2a4a06ebc071f7218c",
-        "randomMax": 1125899906842624,
-        "randomMin": 0,
-        "aux_id": "rgthree/rgthree-comfy",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {}
-        },
-        "Node name for S&R": "Seed (rgthree)"
-      },
-      "widgets_values": [
-        -1,
-        "",
-        "",
-        ""
-      ],
-      "color": "#323",
-      "bgcolor": "#535",
-      "shape": 1
-    },
-    {
-      "id": 498,
-      "type": "VAELoader",
-      "pos": [
-        1691.4256586880874,
-        -317.21210644455425
-      ],
-      "size": [
-        277.3204999999998,
-        178.05619999999993
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 9,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "VAE",
-          "type": "VAE",
-          "links": [
-            1234
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.18.1",
-        "Node name for S&R": "VAELoader"
-      },
-      "widgets_values": [
-        "sdxl_vae.safetensors"
-      ],
-      "color": "#223",
-      "bgcolor": "#335"
-    },
-    {
-      "id": 442,
-      "type": "02a3281d-3bed-45ce-8a58-4bca967e0355",
-      "pos": [
-        1433.223889388852,
-        -321.3266897522767
-      ],
-      "size": [
-        213.41346740722656,
-        152.36314392089844
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 27,
-      "mode": 0,
-      "inputs": [
-        {
-          "label": "detailer_pipe",
-          "name": "detailer_pipe",
-          "type": "DETAILER_PIPE",
-          "link": 1165
-        },
-        {
-          "label": "image",
-          "name": "image",
-          "type": "IMAGE",
-          "link": 1166
-        },
-        {
-          "label": "seed",
-          "name": "seed",
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": 1187
-        },
-        {
-          "label": "cfg",
-          "name": "cfg",
-          "type": "FLOAT",
-          "widget": {
-            "name": "cfg"
-          },
-          "link": 1191
-        },
-        {
-          "label": "sampler_name",
-          "name": "sampler_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "sampler_name"
-          },
-          "link": null
-        },
-        {
-          "label": "scheduler",
-          "name": "scheduler",
-          "type": "COMBO",
-          "widget": {
-            "name": "scheduler"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "label": "image",
-          "name": "image",
-          "type": "IMAGE",
-          "links": [
-            1222,
-            1228
-          ]
-        },
-        {
-          "name": "detailer_pipe",
-          "type": "DETAILER_PIPE",
-          "links": []
-        }
-      ],
-      "properties": {
-        "proxyWidgets": [
-          [
-            "378",
-            "seed"
-          ],
-          [
-            "378",
-            "cfg"
-          ],
-          [
-            "378",
-            "sampler_name"
-          ],
-          [
-            "378",
-            "scheduler"
-          ]
-        ],
-        "cnr_id": "comfy-core",
-        "ver": "0.3.50",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "cfg": true,
-            "seed": true,
-            "scheduler": true,
-            "sampler_name": true
-          }
-        }
-      },
-      "widgets_values": [],
-      "color": "#223",
-      "bgcolor": "#335",
-      "shape": 1
-    },
-    {
-      "id": 441,
-      "type": "5eb5d41c-1ac8-4a63-9069-0a9d68f83e0d",
-      "pos": [
-        1190.884059741972,
-        -318.17433667188465
-      ],
-      "size": [
-        211.27421595045348,
-        151.5753631591797
-      ],
-      "flags": {
-        "pinned": true
-      },
-      "order": 26,
-      "mode": 0,
-      "inputs": [
-        {
-          "label": "image",
-          "name": "image",
-          "type": "IMAGE",
-          "link": 1189
-        },
-        {
-          "label": "seed",
-          "name": "seed",
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": 1186
-        },
-        {
-          "label": "cfg",
-          "name": "cfg",
-          "type": "FLOAT",
-          "widget": {
-            "name": "cfg"
-          },
-          "link": 1190
-        },
-        {
-          "label": "sampler_name",
-          "name": "sampler_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "sampler_name"
-          },
-          "link": null
-        },
-        {
-          "label": "scheduler",
-          "name": "scheduler",
-          "type": "COMBO",
-          "widget": {
-            "name": "scheduler"
-          },
-          "link": null
-        },
-        {
-          "label": "detailer_pipe",
-          "name": "detailer_pipe",
-          "type": "DETAILER_PIPE",
-          "link": 1164
-        }
-      ],
-      "outputs": [
-        {
-          "label": "image",
-          "name": "image",
-          "type": "IMAGE",
-          "links": [
-            1166
-          ]
-        },
-        {
-          "label": "detailer_pipe",
-          "name": "detailer_pipe",
-          "type": "DETAILER_PIPE",
-          "links": [
-            1165
-          ]
-        }
-      ],
-      "properties": {
-        "proxyWidgets": [
-          [
-            "372",
-            "seed"
-          ],
-          [
-            "372",
-            "cfg"
-          ],
-          [
-            "372",
-            "sampler_name"
-          ],
-          [
-            "372",
-            "scheduler"
-          ]
-        ],
-        "cnr_id": "comfy-core",
-        "ver": "0.3.50",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {
-            "cfg": true,
-            "seed": true,
-            "scheduler": true,
-            "sampler_name": true
-          }
-        }
-      },
-      "widgets_values": [],
-      "color": "#223",
-      "bgcolor": "#335",
-      "shape": 1
-    },
-    {
-      "id": 468,
-      "type": "Fast Groups Bypasser (rgthree)",
-      "pos": [
-        -339.4534560371816,
-        -359.84514299249986
-      ],
-      "size": [
-        251.42561872159084,
-        486.0158763636364
-      ],
-      "flags": {},
-      "order": 10,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "OPT_CONNECTION",
-          "type": "*",
-          "links": null
-        }
-      ],
-      "properties": {
-        "matchColors": "",
-        "matchTitle": "",
-        "showNav": true,
-        "showAllGraphs": true,
-        "sort": "position",
-        "customSortAlphabet": "",
-        "toggleRestriction": "default"
-      },
-      "color": "#233",
-      "bgcolor": "#355"
-    },
-    {
-      "id": 13,
-      "type": "ImpactWildcardEncode",
-      "pos": [
-        714.4187000000005,
-        57.21890000000004
-      ],
-      "size": [
-        321.4178771972656,
-        619.5675048828125
-      ],
-      "flags": {
-        "collapsed": false,
-        "pinned": true
-      },
-      "order": 18,
-      "mode": 0,
-      "inputs": [
-        {
-          "label": "model",
-          "name": "model",
-          "type": "MODEL",
-          "link": 16
-        },
-        {
-          "label": "clip",
-          "name": "clip",
-          "type": "CLIP",
-          "link": 21
-        },
-        {
-          "label": "seed",
-          "name": "seed",
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "label": "model",
-          "name": "model",
-          "type": "MODEL",
-          "links": [
-            18,
-            22,
-            1180
-          ]
-        },
-        {
-          "label": "clip",
-          "name": "clip",
-          "type": "CLIP",
-          "links": [
-            23
-          ]
-        },
-        {
-          "label": "conditioning",
-          "name": "conditioning",
-          "type": "CONDITIONING",
-          "links": [
-            25,
-            1178,
-            1243
-          ]
-        },
-        {
-          "label": "populated_text",
-          "name": "populated_text",
-          "type": "STRING",
-          "links": [
-            1249
-          ]
-        }
-      ],
-      "title": "NEGATIVE",
-      "properties": {
-        "cnr_id": "comfyui-impact-pack",
-        "ver": "f8e16df2be0ed2ce914ddd242ef9eadfa386bc2f",
-        "Node name for S&R": "ImpactWildcardEncode",
-        "aux_id": "ltdrdata/ComfyUI-Impact-Pack",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {}
-        }
-      },
-      "widgets_values": [
-        "cleavage, cleavage cutout, (particles, adversarial_noise:1.2), multiple views, multiple angle, split view, grid view, two shot, outside border, picture frame, framed, border, letterboxed, pillarboxed, 2koma, modern, recent, old, oldest, cartoon, graphic, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured, long body, lowres, bad anatomy, bad hands, missing fingers, extra fingers, 6 fingers, 4 fingers, bad feet, 6 toes, 4 toes, extra digits, extra toe, missing toe, fewer digits, cropped, very displeasing, (worst quality, bad quality:1.2), sketch, jpeg artifacts, signature, watermark, username, (censored, bar_censor, mosaic_censor:1.2), simple background, conjoined, bad ai-generated, body hair,\nembedding:NEGATIVE_HANDS, embedding:lazyneg, ",
-        "cleavage, cleavage cutout, (particles, adversarial_noise:1.2), multiple views, multiple angle, split view, grid view, two shot, outside border, picture frame, framed, border, letterboxed, pillarboxed, 2koma, modern, recent, old, oldest, cartoon, graphic, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured, long body, lowres, bad anatomy, bad hands, missing fingers, extra fingers, 6 fingers, 4 fingers, bad feet, 6 toes, 4 toes, extra digits, extra toe, missing toe, fewer digits, cropped, very displeasing, (worst quality, bad quality:1.2), sketch, jpeg artifacts, signature, watermark, username, (censored, bar_censor, mosaic_censor:1.2), simple background, conjoined, bad ai-generated, body hair,\nembedding:NEGATIVE_HANDS, embedding:lazyneg, ",
-        "populate",
-        "Select the LoRA to add to the text",
-        "Select Wildcard 🟢 Full Cache",
-        976443793126296,
-        "randomize"
-      ],
-      "color": "#322",
-      "bgcolor": "#533",
-      "shape": 1
-    },
-    {
-      "id": 11,
-      "type": "ImpactWildcardEncode",
-      "pos": [
-        368.60070000000064,
-        53.528400000000296
-      ],
-      "size": [
-        328.69879150390625,
-        620.3978271484375
-      ],
-      "flags": {
-        "collapsed": false,
-        "pinned": true
-      },
-      "order": 17,
-      "mode": 0,
-      "inputs": [
-        {
-          "label": "model",
-          "name": "model",
-          "type": "MODEL",
-          "link": 14
-        },
-        {
-          "label": "clip",
-          "name": "clip",
-          "type": "CLIP",
-          "link": 15
-        },
-        {
-          "label": "seed",
-          "name": "seed",
-          "type": "INT",
-          "widget": {
-            "name": "seed"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "label": "model",
-          "name": "model",
-          "type": "MODEL",
-          "links": [
-            16
-          ]
-        },
-        {
-          "label": "clip",
-          "name": "clip",
-          "type": "CLIP",
-          "links": [
-            21
-          ]
-        },
-        {
-          "label": "conditioning",
-          "name": "conditioning",
-          "type": "CONDITIONING",
-          "links": [
-            26,
-            1179,
-            1242
-          ]
-        },
-        {
-          "label": "populated_text",
-          "name": "populated_text",
-          "type": "STRING",
-          "links": [
-            1248
-          ]
-        }
-      ],
-      "title": "POSITIVE",
-      "properties": {
-        "cnr_id": "comfyui-impact-pack",
-        "ver": "f8e16df2be0ed2ce914ddd242ef9eadfa386bc2f",
-        "Node name for S&R": "ImpactWildcardEncode",
-        "aux_id": "ltdrdata/ComfyUI-Impact-Pack",
-        "ue_properties": {
-          "version": "7.0.1",
-          "widget_ue_connectable": {}
-        }
-      },
-      "widgets_values": [
-        "",
-        "masterpiece, dynamic pose, dynamic composition, BREAK, (1boy:1.3), (male focus:1.25)(solo:1.5, (1 young boy, male [child|teenager]), masculine focus, skinny), BREAK, (dark brown hair, (moles), (curly hair):2, (mini mullet), short hair, dark green eyes), post apocalyptic,  dirty, googles on head, scars, dog collar, ring collar, foreshortening, three-quarter view, yaoi, nude, penis, cum on body, cummy dick, barefoot,Soles,legs up,toes, full body,tentacle in mouth, cum, cum in assoral,sucking,sucking tentacle, deep throat, sweat, tears, tentacle sex, tentacles, large insertion, stomach bulge,cheek bulge,spread legs",
-        "populate",
-        "Select the LoRA to add to the text",
-        "Select Wildcard 🟢 Full Cache",
-        552568423835719,
-        "randomize"
-      ],
-      "color": "#232",
-      "bgcolor": "#353",
-      "shape": 1
-    },
-    {
-      "id": 502,
-      "type": "Save Image w/Metadata",
-      "pos": [
-        1740.2958605365889,
-        2.0582157333305915
-      ],
-      "size": [
-        226.138671875,
-        502
-      ],
-      "flags": {
-        "collapsed": true
-      },
-      "order": 31,
-      "mode": 4,
-      "inputs": [
-        {
-          "name": "images",
-          "type": "IMAGE",
-          "link": 1244
-        },
-        {
-          "name": "steps",
-          "type": "INT",
-          "widget": {
-            "name": "steps"
-          },
-          "link": 1245
-        },
-        {
-          "name": "cfg",
-          "type": "FLOAT",
-          "widget": {
-            "name": "cfg"
-          },
-          "link": 1246
-        },
-        {
-          "name": "modelname",
-          "type": "COMBO",
-          "widget": {
-            "name": "modelname"
-          },
-          "link": 1247
-        },
-        {
-          "name": "positive",
-          "shape": 7,
-          "type": "STRING",
-          "widget": {
-            "name": "positive"
-          },
-          "link": 1248
-        },
-        {
-          "name": "negative",
-          "shape": 7,
-          "type": "STRING",
-          "widget": {
-            "name": "negative"
-          },
-          "link": 1249
-        },
-        {
-          "name": "seed_value",
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "seed_value"
-          },
-          "link": 1250
-        },
-        {
-          "name": "width",
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "width"
-          },
-          "link": 1251
-        },
-        {
-          "name": "height",
-          "shape": 7,
-          "type": "INT",
-          "widget": {
-            "name": "height"
-          },
-          "link": 1252
-        }
-      ],
-      "outputs": [],
-      "properties": {
-        "cnr_id": "comfy-image-saver",
-        "ver": "65e6903eff274a50f8b5cd768f0f96baf37baea1",
-        "Node name for S&R": "Save Image w/Metadata"
-      },
-      "widgets_values": [
-        "%time_%seed",
-        "",
-        "png",
-        20,
-        8,
-        "Hicks_v12.safetensors",
-        "euler",
-        "simple",
-        "unknown",
-        "unknown",
-        0,
-        512,
-        512,
-        true,
-        100,
-        0,
-        "%Y-%m-%d-%H%M%S"
-      ],
-      "color": "#223",
-      "bgcolor": "#335"
+    "class_type": "Image Comparer (rgthree)",
+    "_meta": {
+      "title": "before and after detailer"
     }
-  ],
-  "links": [
-    [
-      2,
-      5,
-      0,
-      3,
-      3,
-      "LATENT"
-    ],
-    [
-      7,
-      3,
-      0,
-      8,
-      0,
-      "LATENT"
-    ],
-    [
-      10,
-      10,
-      0,
-      4,
-      0,
-      "COMBO"
-    ],
-    [
-      12,
-      4,
-      0,
-      12,
-      0,
-      "MODEL"
-    ],
-    [
-      14,
-      12,
-      0,
-      11,
-      0,
-      "MODEL"
-    ],
-    [
-      15,
-      12,
-      1,
-      11,
-      1,
-      "CLIP"
-    ],
-    [
-      16,
-      11,
-      0,
-      13,
-      0,
-      "MODEL"
-    ],
-    [
-      18,
-      13,
-      0,
-      3,
-      0,
-      "MODEL"
-    ],
-    [
-      21,
-      11,
-      1,
-      13,
-      1,
-      "CLIP"
-    ],
-    [
-      22,
-      13,
-      0,
-      14,
-      0,
-      "MODEL"
-    ],
-    [
-      23,
-      13,
-      1,
-      14,
-      1,
-      "CLIP"
-    ],
-    [
-      25,
-      13,
-      2,
-      14,
-      4,
-      "CONDITIONING"
-    ],
-    [
-      26,
-      11,
-      2,
-      14,
-      3,
-      "CONDITIONING"
-    ],
-    [
-      27,
-      15,
-      0,
-      14,
-      5,
-      "BBOX_DETECTOR"
-    ],
-    [
-      1164,
-      14,
-      0,
-      441,
-      5,
-      "DETAILER_PIPE"
-    ],
-    [
-      1165,
-      441,
-      1,
-      442,
-      0,
-      "DETAILER_PIPE"
-    ],
-    [
-      1166,
-      441,
-      0,
-      442,
-      1,
-      "IMAGE"
-    ],
-    [
-      1168,
-      8,
-      0,
-      444,
-      1,
-      "IMAGE"
-    ],
-    [
-      1172,
-      447,
-      0,
-      5,
-      0,
-      "INT"
-    ],
-    [
-      1173,
-      446,
-      0,
-      5,
-      1,
-      "INT"
-    ],
-    [
-      1174,
-      450,
-      0,
-      5,
-      2,
-      "INT"
-    ],
-    [
-      1175,
-      448,
-      0,
-      3,
-      5,
-      "INT"
-    ],
-    [
-      1176,
-      449,
-      0,
-      3,
-      6,
-      "FLOAT"
-    ],
-    [
-      1177,
-      444,
-      2,
-      451,
-      3,
-      "LATENT"
-    ],
-    [
-      1178,
-      13,
-      2,
-      451,
-      2,
-      "CONDITIONING"
-    ],
-    [
-      1179,
-      11,
-      2,
-      451,
-      1,
-      "CONDITIONING"
-    ],
-    [
-      1180,
-      13,
-      0,
-      451,
-      0,
-      "MODEL"
-    ],
-    [
-      1181,
-      451,
-      0,
-      452,
-      0,
-      "LATENT"
-    ],
-    [
-      1182,
-      453,
-      0,
-      451,
-      4,
-      "INT"
-    ],
-    [
-      1183,
-      453,
-      0,
-      3,
-      4,
-      "INT"
-    ],
-    [
-      1184,
-      4,
-      1,
-      454,
-      0,
-      "CLIP"
-    ],
-    [
-      1185,
-      454,
-      0,
-      12,
-      1,
-      "CLIP"
-    ],
-    [
-      1186,
-      453,
-      0,
-      441,
-      1,
-      "INT"
-    ],
-    [
-      1187,
-      453,
-      0,
-      442,
-      2,
-      "INT"
-    ],
-    [
-      1189,
-      452,
-      0,
-      441,
-      0,
-      "IMAGE"
-    ],
-    [
-      1190,
-      449,
-      0,
-      441,
-      2,
-      "FLOAT"
-    ],
-    [
-      1191,
-      449,
-      0,
-      442,
-      3,
-      "FLOAT"
-    ],
-    [
-      1192,
-      444,
-      1,
-      455,
-      0,
-      "IMAGE"
-    ],
-    [
-      1222,
-      442,
-      0,
-      485,
-      0,
-      "IMAGE"
-    ],
-    [
-      1227,
-      485,
-      0,
-      489,
-      0,
-      "IMAGE"
-    ],
-    [
-      1228,
-      442,
-      0,
-      489,
-      1,
-      "IMAGE"
-    ],
-    [
-      1230,
-      485,
-      0,
-      490,
-      0,
-      "IMAGE"
-    ],
-    [
-      1232,
-      495,
-      0,
-      496,
-      0,
-      "INT"
-    ],
-    [
-      1233,
-      496,
-      0,
-      497,
-      1,
-      "INT"
-    ],
-    [
-      1234,
-      498,
-      0,
-      497,
-      2,
-      "VAE"
-    ],
-    [
-      1235,
-      4,
-      2,
-      497,
-      0,
-      "VAE"
-    ],
-    [
-      1236,
-      497,
-      0,
-      14,
-      2,
-      "VAE"
-    ],
-    [
-      1237,
-      497,
-      0,
-      8,
-      1,
-      "VAE"
-    ],
-    [
-      1238,
-      497,
-      0,
-      444,
-      2,
-      "VAE"
-    ],
-    [
-      1240,
-      497,
-      0,
-      452,
-      1,
-      "VAE"
-    ],
-    [
-      1242,
-      11,
-      2,
-      3,
-      1,
-      "CONDITIONING"
-    ],
-    [
-      1243,
-      13,
-      2,
-      3,
-      2,
-      "CONDITIONING"
-    ],
-    [
-      1244,
-      485,
-      0,
-      502,
-      0,
-      "IMAGE"
-    ],
-    [
-      1245,
-      448,
-      0,
-      502,
-      1,
-      "INT"
-    ],
-    [
-      1246,
-      449,
-      0,
-      502,
-      2,
-      "FLOAT"
-    ],
-    [
-      1247,
-      10,
-      0,
-      502,
-      3,
-      "COMBO"
-    ],
-    [
-      1248,
-      11,
-      3,
-      502,
-      4,
-      "STRING"
-    ],
-    [
-      1249,
-      13,
-      3,
-      502,
-      5,
-      "STRING"
-    ],
-    [
-      1250,
-      453,
-      0,
-      502,
-      6,
-      "INT"
-    ],
-    [
-      1251,
-      447,
-      0,
-      502,
-      7,
-      "INT"
-    ],
-    [
-      1252,
-      446,
-      0,
-      502,
-      8,
-      "INT"
-    ]
-  ],
-  "groups": [
-    {
-      "id": 33,
-      "title": "Control",
-      "bounding": [
-        344.9496014754749,
-        -399.0817644036084,
-        819.4744899999993,
-        405.37395000000004
-      ],
-      "color": "#3f789e",
-      "font_size": 24,
-      "flags": {
-        "pinned": true
-      }
-    },
-    {
-      "id": 34,
-      "title": "face detailer",
-      "bounding": [
-        1180.223889388852,
-        -394.5795823142601,
-        231.8029574072266,
-        397.0141439208984
-      ],
-      "color": "#3f789e",
-      "font_size": 24,
-      "flags": {
-        "pinned": true
-      }
-    },
-    {
-      "id": 35,
-      "title": "hand detailer",
-      "bounding": [
-        1427.6740597419725,
-        -393.98433667188476,
-        231.29964223144498,
-        395.83432315917963
-      ],
-      "color": "#3f789e",
-      "font_size": 24,
-      "flags": {
-        "pinned": true
-      }
-    },
-    {
-      "id": 38,
-      "title": "Optional vae",
-      "bounding": [
-        1681.4256586880874,
-        -390.8121064445543,
-        297.3204999999998,
-        261.6561999999999
-      ],
-      "color": "#3f789e",
-      "font_size": 24,
-      "flags": {
-        "pinned": true
-      }
-    }
-  ],
-  "definitions": {
-    "subgraphs": [
-      {
-        "id": "5eb5d41c-1ac8-4a63-9069-0a9d68f83e0d",
-        "version": 1,
-        "state": {
-          "lastGroupId": 38,
-          "lastNodeId": 502,
-          "lastLinkId": 1252,
-          "lastRerouteId": 0
-        },
-        "revision": 0,
-        "config": {},
-        "name": "Face ADetailer",
-        "inputNode": {
-          "id": -10,
-          "bounding": [
-            -562.0050964355469,
-            666.8394546508789,
-            122.564453125,
-            160
-          ]
-        },
-        "outputNode": {
-          "id": -20,
-          "bounding": [
-            621.3436279296875,
-            706.8394546508789,
-            120,
-            80
-          ]
-        },
-        "inputs": [
-          {
-            "id": "1df78ad6-0d3c-49dc-a9b9-040b2a9691cb",
-            "name": "image",
-            "type": "IMAGE",
-            "linkIds": [
-              1090
-            ],
-            "localized_name": "image",
-            "label": "image",
-            "pos": [
-              -459.4406433105469,
-              686.8394546508789
-            ]
-          },
-          {
-            "id": "8020fe23-d8e7-48e1-b0c2-49f0c8854b68",
-            "name": "seed",
-            "type": "INT",
-            "linkIds": [
-              1011
-            ],
-            "localized_name": "seed",
-            "label": "seed",
-            "pos": [
-              -459.4406433105469,
-              706.8394546508789
-            ]
-          },
-          {
-            "id": "d66be65b-9d6a-47b8-8fbf-95816a527b22",
-            "name": "cfg",
-            "type": "FLOAT",
-            "linkIds": [
-              940
-            ],
-            "localized_name": "cfg",
-            "label": "cfg",
-            "pos": [
-              -459.4406433105469,
-              726.8394546508789
-            ]
-          },
-          {
-            "id": "99737e52-fd22-41ec-92a6-4f322dbbd3fa",
-            "name": "sampler_name",
-            "type": "COMBO",
-            "linkIds": [
-              941
-            ],
-            "localized_name": "sampler_name",
-            "label": "sampler_name",
-            "pos": [
-              -459.4406433105469,
-              746.8394546508789
-            ]
-          },
-          {
-            "id": "d923fa4c-5723-4658-8c72-4e589ed50b94",
-            "name": "scheduler",
-            "type": "COMBO",
-            "linkIds": [
-              942
-            ],
-            "localized_name": "scheduler",
-            "label": "scheduler",
-            "pos": [
-              -459.4406433105469,
-              766.8394546508789
-            ]
-          },
-          {
-            "id": "63941733-9219-4ce8-b7a7-0e9dc860c14d",
-            "name": "detailer_pipe",
-            "type": "DETAILER_PIPE",
-            "linkIds": [
-              931
-            ],
-            "localized_name": "detailer_pipe",
-            "label": "detailer_pipe",
-            "pos": [
-              -459.4406433105469,
-              786.8394546508789
-            ]
-          }
-        ],
-        "outputs": [
-          {
-            "id": "e6629fab-d7d8-442c-9735-51873dbc8fda",
-            "name": "image",
-            "type": "IMAGE",
-            "linkIds": [
-              1117
-            ],
-            "localized_name": "image",
-            "label": "image",
-            "pos": [
-              641.3436279296875,
-              726.8394546508789
-            ]
-          },
-          {
-            "id": "3a81d672-ddfa-4d52-be2e-3b3a886379f9",
-            "name": "detailer_pipe",
-            "type": "DETAILER_PIPE",
-            "linkIds": [
-              1120
-            ],
-            "localized_name": "detailer_pipe",
-            "label": "detailer_pipe",
-            "pos": [
-              641.3436279296875,
-              746.8394546508789
-            ]
-          }
-        ],
-        "widgets": [],
-        "nodes": [
-          {
-            "id": 372,
-            "type": "FaceDetailerPipe",
-            "pos": [
-              213.0102996826172,
-              240.8394317626953
-            ],
-            "size": [
-              348.3333435058594,
-              1042
-            ],
-            "flags": {
-              "collapsed": false
-            },
-            "order": 5,
-            "mode": 0,
-            "inputs": [
-              {
-                "label": "image",
-                "localized_name": "image",
-                "name": "image",
-                "type": "IMAGE",
-                "link": 1090
-              },
-              {
-                "label": "detailer_pipe",
-                "localized_name": "detailer_pipe",
-                "name": "detailer_pipe",
-                "type": "DETAILER_PIPE",
-                "link": 938
-              },
-              {
-                "label": "scheduler_func_opt",
-                "localized_name": "scheduler_func_opt",
-                "name": "scheduler_func_opt",
-                "shape": 7,
-                "type": "SCHEDULER_FUNC",
-                "link": null
-              },
-              {
-                "label": "seed",
-                "localized_name": "seed",
-                "name": "seed",
-                "type": "INT",
-                "widget": {
-                  "name": "seed"
-                },
-                "link": 1011
-              },
-              {
-                "label": "steps",
-                "localized_name": "steps",
-                "name": "steps",
-                "type": "INT",
-                "widget": {
-                  "name": "steps"
-                },
-                "link": 939
-              },
-              {
-                "label": "cfg",
-                "localized_name": "cfg",
-                "name": "cfg",
-                "type": "FLOAT",
-                "widget": {
-                  "name": "cfg"
-                },
-                "link": 940
-              },
-              {
-                "label": "sampler_name",
-                "localized_name": "sampler_name",
-                "name": "sampler_name",
-                "type": "COMBO",
-                "widget": {
-                  "name": "sampler_name"
-                },
-                "link": 941
-              },
-              {
-                "label": "scheduler",
-                "localized_name": "scheduler",
-                "name": "scheduler",
-                "type": "COMBO",
-                "widget": {
-                  "name": "scheduler"
-                },
-                "link": 942
-              },
-              {
-                "label": "denoise",
-                "localized_name": "denoise",
-                "name": "denoise",
-                "type": "FLOAT",
-                "widget": {
-                  "name": "denoise"
-                },
-                "link": 943
-              },
-              {
-                "label": "bbox_threshold",
-                "localized_name": "bbox_threshold",
-                "name": "bbox_threshold",
-                "type": "FLOAT",
-                "widget": {
-                  "name": "bbox_threshold"
-                },
-                "link": 944
-              }
-            ],
-            "outputs": [
-              {
-                "label": "image",
-                "localized_name": "image",
-                "name": "image",
-                "type": "IMAGE",
-                "links": [
-                  1117
-                ]
-              },
-              {
-                "label": "cropped_refined",
-                "localized_name": "cropped_refined",
-                "name": "cropped_refined",
-                "shape": 6,
-                "type": "IMAGE",
-                "links": []
-              },
-              {
-                "label": "cropped_enhanced_alpha",
-                "localized_name": "cropped_enhanced_alpha",
-                "name": "cropped_enhanced_alpha",
-                "shape": 6,
-                "type": "IMAGE",
-                "links": null
-              },
-              {
-                "label": "mask",
-                "localized_name": "mask",
-                "name": "mask",
-                "type": "MASK",
-                "links": null
-              },
-              {
-                "label": "detailer_pipe",
-                "localized_name": "detailer_pipe",
-                "name": "detailer_pipe",
-                "type": "DETAILER_PIPE",
-                "links": [
-                  1120
-                ]
-              },
-              {
-                "label": "cnet_images",
-                "localized_name": "cnet_images",
-                "name": "cnet_images",
-                "shape": 6,
-                "type": "IMAGE",
-                "links": null
-              }
-            ],
-            "properties": {
-              "cnr_id": "comfyui-impact-pack",
-              "ver": "df330c1b06c094b2b7c4c606fb6f6dac48d39864",
-              "Node name for S&R": "FaceDetailerPipe",
-              "aux_id": "ltdrdata/ComfyUI-Impact-Pack",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "cfg": true,
-                  "seed": true,
-                  "cycle": true,
-                  "steps": true,
-                  "denoise": true,
-                  "feather": true,
-                  "max_size": true,
-                  "drop_size": true,
-                  "scheduler": true,
-                  "guide_size": true,
-                  "noise_mask": true,
-                  "sam_dilation": true,
-                  "sampler_name": true,
-                  "tiled_decode": true,
-                  "tiled_encode": true,
-                  "bbox_dilation": true,
-                  "force_inpaint": true,
-                  "inpaint_model": true,
-                  "refiner_ratio": true,
-                  "sam_threshold": true,
-                  "bbox_threshold": true,
-                  "guide_size_for": true,
-                  "bbox_crop_factor": true,
-                  "noise_mask_feather": true,
-                  "sam_bbox_expansion": true,
-                  "sam_detection_hint": true,
-                  "sam_mask_hint_threshold": true,
-                  "sam_mask_hint_use_negative": true
-                }
-              }
-            },
-            "widgets_values": [
-              64,
-              true,
-              1024,
-              20302877999871,
-              "randomize",
-              24,
-              6,
-              "euler_ancestral",
-              "karras",
-              0.5000000000000001,
-              6,
-              true,
-              true,
-              0.5800000000000001,
-              10,
-              3,
-              "none",
-              4,
-              0.9,
-              0,
-              0.7,
-              "False",
-              16,
-              0.2,
-              1,
-              true,
-              20,
-              false,
-              false
-            ],
-            "color": "#223",
-            "bgcolor": "#335",
-            "shape": 1
-          },
-          {
-            "id": 356,
-            "type": "EditDetailerPipe",
-            "pos": [
-              -38.4457893371582,
-              259.6778564453125
-            ],
-            "size": [
-              232.302734375,
-              316
-            ],
-            "flags": {
-              "collapsed": false
-            },
-            "order": 4,
-            "mode": 0,
-            "inputs": [
-              {
-                "label": "detailer_pipe",
-                "localized_name": "detailer_pipe",
-                "name": "detailer_pipe",
-                "type": "DETAILER_PIPE",
-                "link": 931
-              },
-              {
-                "label": "model",
-                "localized_name": "model",
-                "name": "model",
-                "shape": 7,
-                "type": "MODEL",
-                "link": null
-              },
-              {
-                "label": "clip",
-                "localized_name": "clip",
-                "name": "clip",
-                "shape": 7,
-                "type": "CLIP",
-                "link": null
-              },
-              {
-                "label": "vae",
-                "localized_name": "vae",
-                "name": "vae",
-                "shape": 7,
-                "type": "VAE",
-                "link": null
-              },
-              {
-                "label": "positive",
-                "localized_name": "positive",
-                "name": "positive",
-                "shape": 7,
-                "type": "CONDITIONING",
-                "link": null
-              },
-              {
-                "label": "negative",
-                "localized_name": "negative",
-                "name": "negative",
-                "shape": 7,
-                "type": "CONDITIONING",
-                "link": null
-              },
-              {
-                "label": "bbox_detector",
-                "localized_name": "bbox_detector",
-                "name": "bbox_detector",
-                "shape": 7,
-                "type": "BBOX_DETECTOR",
-                "link": 932
-              },
-              {
-                "label": "sam_model",
-                "localized_name": "sam_model",
-                "name": "sam_model",
-                "shape": 7,
-                "type": "SAM_MODEL",
-                "link": null
-              },
-              {
-                "label": "segm_detector",
-                "localized_name": "segm_detector",
-                "name": "segm_detector",
-                "shape": 7,
-                "type": "SEGM_DETECTOR",
-                "link": null
-              },
-              {
-                "label": "detailer_hook",
-                "localized_name": "detailer_hook",
-                "name": "detailer_hook",
-                "shape": 7,
-                "type": "DETAILER_HOOK",
-                "link": null
-              }
-            ],
-            "outputs": [
-              {
-                "label": "detailer_pipe",
-                "localized_name": "detailer_pipe",
-                "name": "detailer_pipe",
-                "type": "DETAILER_PIPE",
-                "links": [
-                  938
-                ]
-              }
-            ],
-            "properties": {
-              "cnr_id": "comfyui-impact-pack",
-              "ver": "df330c1b06c094b2b7c4c606fb6f6dac48d39864",
-              "Node name for S&R": "EditDetailerPipe",
-              "aux_id": "ltdrdata/ComfyUI-Impact-Pack",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "wildcard": true,
-                  "Select to add LoRA": true,
-                  "Select to add Wildcard": true
-                }
-              }
-            },
-            "widgets_values": [
-              "",
-              "Select the LoRA to add to the text",
-              "Select Wildcard 🟢 Full Cache"
-            ],
-            "color": "#223",
-            "bgcolor": "#335",
-            "shape": 1
-          },
-          {
-            "id": 383,
-            "type": "easy float",
-            "pos": [
-              -271.34747314453125,
-              587.321044921875
-            ],
-            "size": [
-              210,
-              58
-            ],
-            "flags": {},
-            "order": 0,
-            "mode": 0,
-            "inputs": [],
-            "outputs": [
-              {
-                "label": "float",
-                "localized_name": "float",
-                "name": "float",
-                "type": "FLOAT",
-                "links": [
-                  943
-                ]
-              }
-            ],
-            "title": "Detailer Denoise",
-            "properties": {
-              "cnr_id": "comfyui-easy-use",
-              "ver": "717092a3ceb51c474b5b3f77fc188979f0db9d67",
-              "Node name for S&R": "easy float",
-              "aux_id": "yolain/ComfyUI-Easy-Use",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "value": true
-                }
-              }
-            },
-            "widgets_values": [
-              0.4
-            ],
-            "color": "#323",
-            "bgcolor": "#535",
-            "shape": 1
-          },
-          {
-            "id": 357,
-            "type": "easy float",
-            "pos": [
-              -269.18511962890625,
-              696.1365966796875
-            ],
-            "size": [
-              210,
-              58
-            ],
-            "flags": {},
-            "order": 1,
-            "mode": 0,
-            "inputs": [],
-            "outputs": [
-              {
-                "label": "float",
-                "localized_name": "float",
-                "name": "float",
-                "type": "FLOAT",
-                "links": [
-                  944
-                ]
-              }
-            ],
-            "title": "Detailer Threshold",
-            "properties": {
-              "cnr_id": "comfyui-easy-use",
-              "ver": "717092a3ceb51c474b5b3f77fc188979f0db9d67",
-              "Node name for S&R": "easy float",
-              "aux_id": "yolain/ComfyUI-Easy-Use",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "value": true
-                }
-              }
-            },
-            "widgets_values": [
-              0.3
-            ],
-            "color": "#323",
-            "bgcolor": "#535",
-            "shape": 1
-          },
-          {
-            "id": 385,
-            "type": "easy int",
-            "pos": [
-              -268.4305114746094,
-              485.8041687011719
-            ],
-            "size": [
-              210,
-              58
-            ],
-            "flags": {},
-            "order": 2,
-            "mode": 0,
-            "inputs": [],
-            "outputs": [
-              {
-                "label": "int",
-                "localized_name": "int",
-                "name": "int",
-                "type": "INT",
-                "links": [
-                  939
-                ]
-              }
-            ],
-            "title": "Detailer Steps",
-            "properties": {
-              "cnr_id": "comfyui-easy-use",
-              "ver": "717092a3ceb51c474b5b3f77fc188979f0db9d67",
-              "Node name for S&R": "easy int",
-              "aux_id": "yolain/ComfyUI-Easy-Use",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "value": true
-                }
-              }
-            },
-            "widgets_values": [
-              10
-            ],
-            "color": "#323",
-            "bgcolor": "#535",
-            "shape": 1
-          },
-          {
-            "id": 384,
-            "type": "UltralyticsDetectorProvider",
-            "pos": [
-              -382.0050964355469,
-              356.0457763671875
-            ],
-            "size": [
-              319.37158203125,
-              78
-            ],
-            "flags": {},
-            "order": 3,
-            "mode": 0,
-            "inputs": [],
-            "outputs": [
-              {
-                "label": "BBOX_DETECTOR",
-                "localized_name": "BBOX_DETECTOR",
-                "name": "BBOX_DETECTOR",
-                "type": "BBOX_DETECTOR",
-                "links": [
-                  932
-                ]
-              },
-              {
-                "label": "SEGM_DETECTOR",
-                "localized_name": "SEGM_DETECTOR",
-                "name": "SEGM_DETECTOR",
-                "type": "SEGM_DETECTOR",
-                "links": []
-              }
-            ],
-            "properties": {
-              "cnr_id": "comfyui-impact-subpack",
-              "ver": "f5c9e24148d5c3b80a12a0edcaa6c4fb7327fff2",
-              "Node name for S&R": "UltralyticsDetectorProvider",
-              "aux_id": "ltdrdata/ComfyUI-Impact-Subpack",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "model_name": true
-                }
-              }
-            },
-            "widgets_values": [
-              "bbox/face_yolov8m.pt"
-            ],
-            "color": "#323",
-            "bgcolor": "#535",
-            "shape": 1
-          }
-        ],
-        "groups": [],
-        "links": [
-          {
-            "id": 938,
-            "origin_id": 356,
-            "origin_slot": 0,
-            "target_id": 372,
-            "target_slot": 1,
-            "type": "DETAILER_PIPE"
-          },
-          {
-            "id": 939,
-            "origin_id": 385,
-            "origin_slot": 0,
-            "target_id": 372,
-            "target_slot": 4,
-            "type": "INT"
-          },
-          {
-            "id": 943,
-            "origin_id": 383,
-            "origin_slot": 0,
-            "target_id": 372,
-            "target_slot": 8,
-            "type": "FLOAT"
-          },
-          {
-            "id": 944,
-            "origin_id": 357,
-            "origin_slot": 0,
-            "target_id": 372,
-            "target_slot": 9,
-            "type": "FLOAT"
-          },
-          {
-            "id": 932,
-            "origin_id": 384,
-            "origin_slot": 0,
-            "target_id": 356,
-            "target_slot": 6,
-            "type": "BBOX_DETECTOR"
-          },
-          {
-            "id": 1090,
-            "origin_id": -10,
-            "origin_slot": 0,
-            "target_id": 372,
-            "target_slot": 0,
-            "type": "IMAGE"
-          },
-          {
-            "id": 1011,
-            "origin_id": -10,
-            "origin_slot": 1,
-            "target_id": 372,
-            "target_slot": 3,
-            "type": "INT"
-          },
-          {
-            "id": 940,
-            "origin_id": -10,
-            "origin_slot": 2,
-            "target_id": 372,
-            "target_slot": 5,
-            "type": "FLOAT"
-          },
-          {
-            "id": 941,
-            "origin_id": -10,
-            "origin_slot": 3,
-            "target_id": 372,
-            "target_slot": 6,
-            "type": "COMBO"
-          },
-          {
-            "id": 942,
-            "origin_id": -10,
-            "origin_slot": 4,
-            "target_id": 372,
-            "target_slot": 7,
-            "type": "COMBO"
-          },
-          {
-            "id": 931,
-            "origin_id": -10,
-            "origin_slot": 5,
-            "target_id": 356,
-            "target_slot": 0,
-            "type": "DETAILER_PIPE"
-          },
-          {
-            "id": 1117,
-            "origin_id": 372,
-            "origin_slot": 0,
-            "target_id": -20,
-            "target_slot": 0,
-            "type": "IMAGE"
-          },
-          {
-            "id": 1120,
-            "origin_id": 372,
-            "origin_slot": 4,
-            "target_id": -20,
-            "target_slot": 1,
-            "type": "DETAILER_PIPE"
-          }
-        ],
-        "extra": {
-          "ue_links": [],
-          "links_added_by_ue": []
-        }
-      },
-      {
-        "id": "02a3281d-3bed-45ce-8a58-4bca967e0355",
-        "version": 1,
-        "state": {
-          "lastGroupId": 38,
-          "lastNodeId": 502,
-          "lastLinkId": 1252,
-          "lastRerouteId": 0
-        },
-        "revision": 0,
-        "config": {},
-        "name": "Hand ADetailer",
-        "inputNode": {
-          "id": -10,
-          "bounding": [
-            -534.50244140625,
-            745.4755401611328,
-            122.564453125,
-            160
-          ]
-        },
-        "outputNode": {
-          "id": -20,
-          "bounding": [
-            625.2757568359375,
-            795.4755401611328,
-            120,
-            80
-          ]
-        },
-        "inputs": [
-          {
-            "id": "d663c6a4-e2af-4246-92e8-3e25ac3ad12b",
-            "name": "detailer_pipe",
-            "type": "DETAILER_PIPE",
-            "linkIds": [
-              1137
-            ],
-            "localized_name": "detailer_pipe",
-            "label": "detailer_pipe",
-            "pos": [
-              -431.93798828125,
-              765.4755401611328
-            ]
-          },
-          {
-            "id": "9d5d1ddf-fe81-4bfd-a24b-e682e89aa7af",
-            "name": "image",
-            "type": "IMAGE",
-            "linkIds": [
-              1136
-            ],
-            "localized_name": "image",
-            "label": "image",
-            "pos": [
-              -431.93798828125,
-              785.4755401611328
-            ]
-          },
-          {
-            "id": "18883df1-49b8-4d88-9e8e-59b50eab1d9b",
-            "name": "seed",
-            "type": "INT",
-            "linkIds": [
-              1014
-            ],
-            "localized_name": "seed",
-            "label": "seed",
-            "pos": [
-              -431.93798828125,
-              805.4755401611328
-            ]
-          },
-          {
-            "id": "320d6c92-5c00-4eaf-ba56-2286a085386b",
-            "name": "cfg",
-            "type": "FLOAT",
-            "linkIds": [
-              975
-            ],
-            "localized_name": "cfg",
-            "label": "cfg",
-            "pos": [
-              -431.93798828125,
-              825.4755401611328
-            ]
-          },
-          {
-            "id": "014ee5f1-7a9e-4175-83a0-38d83af2b3a2",
-            "name": "sampler_name",
-            "type": "COMBO",
-            "linkIds": [
-              976
-            ],
-            "localized_name": "sampler_name",
-            "label": "sampler_name",
-            "pos": [
-              -431.93798828125,
-              845.4755401611328
-            ]
-          },
-          {
-            "id": "fc062a4f-f276-4ce9-97e0-3aeeaf0ff3b0",
-            "name": "scheduler",
-            "type": "COMBO",
-            "linkIds": [
-              977
-            ],
-            "localized_name": "scheduler",
-            "label": "scheduler",
-            "pos": [
-              -431.93798828125,
-              865.4755401611328
-            ]
-          }
-        ],
-        "outputs": [
-          {
-            "id": "2eb44154-a2b9-4242-8bec-45161313c424",
-            "name": "image",
-            "type": "IMAGE",
-            "linkIds": [
-              1125
-            ],
-            "localized_name": "image",
-            "label": "image",
-            "pos": [
-              645.2757568359375,
-              815.4755401611328
-            ]
-          },
-          {
-            "id": "efaddb5c-22e5-40ea-a240-be407d82e224",
-            "name": "detailer_pipe",
-            "type": "DETAILER_PIPE",
-            "linkIds": [
-              1196
-            ],
-            "pos": [
-              645.2757568359375,
-              835.4755401611328
-            ]
-          }
-        ],
-        "widgets": [],
-        "nodes": [
-          {
-            "id": 390,
-            "type": "easy float",
-            "pos": [
-              -249.26449584960935,
-              634.3753051757812
-            ],
-            "size": [
-              210,
-              58
-            ],
-            "flags": {},
-            "order": 0,
-            "mode": 0,
-            "inputs": [],
-            "outputs": [
-              {
-                "label": "float",
-                "localized_name": "float",
-                "name": "float",
-                "type": "FLOAT",
-                "links": [
-                  978
-                ]
-              }
-            ],
-            "title": "Detailer Denoise",
-            "properties": {
-              "cnr_id": "comfyui-easy-use",
-              "ver": "717092a3ceb51c474b5b3f77fc188979f0db9d67",
-              "Node name for S&R": "easy float",
-              "aux_id": "yolain/ComfyUI-Easy-Use",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "value": true
-                }
-              }
-            },
-            "widgets_values": [
-              0.5
-            ],
-            "color": "#323",
-            "bgcolor": "#535",
-            "shape": 1
-          },
-          {
-            "id": 389,
-            "type": "easy float",
-            "pos": [
-              -249.10589599609375,
-              747.277099609375
-            ],
-            "size": [
-              210,
-              58
-            ],
-            "flags": {},
-            "order": 1,
-            "mode": 0,
-            "inputs": [],
-            "outputs": [
-              {
-                "label": "float",
-                "localized_name": "float",
-                "name": "float",
-                "type": "FLOAT",
-                "links": [
-                  979
-                ]
-              }
-            ],
-            "title": "Detailer Threshold",
-            "properties": {
-              "cnr_id": "comfyui-easy-use",
-              "ver": "717092a3ceb51c474b5b3f77fc188979f0db9d67",
-              "Node name for S&R": "easy float",
-              "aux_id": "yolain/ComfyUI-Easy-Use",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "value": true
-                }
-              }
-            },
-            "widgets_values": [
-              0.45
-            ],
-            "color": "#323",
-            "bgcolor": "#535",
-            "shape": 1
-          },
-          {
-            "id": 368,
-            "type": "UltralyticsDetectorProvider",
-            "pos": [
-              -354.50244140625,
-              389.4591369628906
-            ],
-            "size": [
-              314.600341796875,
-              78
-            ],
-            "flags": {
-              "collapsed": false
-            },
-            "order": 2,
-            "mode": 0,
-            "inputs": [],
-            "outputs": [
-              {
-                "label": "BBOX_DETECTOR",
-                "localized_name": "BBOX_DETECTOR",
-                "name": "BBOX_DETECTOR",
-                "type": "BBOX_DETECTOR",
-                "links": [
-                  935
-                ]
-              },
-              {
-                "label": "SEGM_DETECTOR",
-                "localized_name": "SEGM_DETECTOR",
-                "name": "SEGM_DETECTOR",
-                "type": "SEGM_DETECTOR",
-                "links": []
-              }
-            ],
-            "properties": {
-              "cnr_id": "comfyui-impact-subpack",
-              "ver": "74db20c95eca152a6d686c914edc0ef4e4762cb8",
-              "Node name for S&R": "UltralyticsDetectorProvider",
-              "aux_id": "ltdrdata/ComfyUI-Impact-Subpack",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "model_name": true
-                }
-              }
-            },
-            "widgets_values": [
-              "bbox/hand_yolov8s.pt"
-            ],
-            "color": "#323",
-            "bgcolor": "#535",
-            "shape": 1
-          },
-          {
-            "id": 378,
-            "type": "FaceDetailerPipe",
-            "pos": [
-              216.9423828125,
-              322.36181640625
-            ],
-            "size": [
-              348.3333435058594,
-              1042
-            ],
-            "flags": {
-              "collapsed": false
-            },
-            "order": 5,
-            "mode": 0,
-            "inputs": [
-              {
-                "label": "image",
-                "localized_name": "image",
-                "name": "image",
-                "type": "IMAGE",
-                "link": 1136
-              },
-              {
-                "label": "detailer_pipe",
-                "localized_name": "detailer_pipe",
-                "name": "detailer_pipe",
-                "type": "DETAILER_PIPE",
-                "link": 973
-              },
-              {
-                "label": "scheduler_func_opt",
-                "localized_name": "scheduler_func_opt",
-                "name": "scheduler_func_opt",
-                "shape": 7,
-                "type": "SCHEDULER_FUNC",
-                "link": null
-              },
-              {
-                "label": "seed",
-                "localized_name": "seed",
-                "name": "seed",
-                "type": "INT",
-                "widget": {
-                  "name": "seed"
-                },
-                "link": 1014
-              },
-              {
-                "label": "steps",
-                "localized_name": "steps",
-                "name": "steps",
-                "type": "INT",
-                "widget": {
-                  "name": "steps"
-                },
-                "link": 974
-              },
-              {
-                "label": "cfg",
-                "localized_name": "cfg",
-                "name": "cfg",
-                "type": "FLOAT",
-                "widget": {
-                  "name": "cfg"
-                },
-                "link": 975
-              },
-              {
-                "label": "sampler_name",
-                "localized_name": "sampler_name",
-                "name": "sampler_name",
-                "type": "COMBO",
-                "widget": {
-                  "name": "sampler_name"
-                },
-                "link": 976
-              },
-              {
-                "label": "scheduler",
-                "localized_name": "scheduler",
-                "name": "scheduler",
-                "type": "COMBO",
-                "widget": {
-                  "name": "scheduler"
-                },
-                "link": 977
-              },
-              {
-                "label": "denoise",
-                "localized_name": "denoise",
-                "name": "denoise",
-                "type": "FLOAT",
-                "widget": {
-                  "name": "denoise"
-                },
-                "link": 978
-              },
-              {
-                "label": "bbox_threshold",
-                "localized_name": "bbox_threshold",
-                "name": "bbox_threshold",
-                "type": "FLOAT",
-                "widget": {
-                  "name": "bbox_threshold"
-                },
-                "link": 979
-              }
-            ],
-            "outputs": [
-              {
-                "label": "image",
-                "localized_name": "image",
-                "name": "image",
-                "type": "IMAGE",
-                "links": [
-                  1125
-                ]
-              },
-              {
-                "label": "cropped_refined",
-                "localized_name": "cropped_refined",
-                "name": "cropped_refined",
-                "shape": 6,
-                "type": "IMAGE",
-                "links": []
-              },
-              {
-                "label": "cropped_enhanced_alpha",
-                "localized_name": "cropped_enhanced_alpha",
-                "name": "cropped_enhanced_alpha",
-                "shape": 6,
-                "type": "IMAGE",
-                "links": null
-              },
-              {
-                "label": "mask",
-                "localized_name": "mask",
-                "name": "mask",
-                "type": "MASK",
-                "links": null
-              },
-              {
-                "label": "detailer_pipe",
-                "localized_name": "detailer_pipe",
-                "name": "detailer_pipe",
-                "type": "DETAILER_PIPE",
-                "links": [
-                  1196
-                ]
-              },
-              {
-                "label": "cnet_images",
-                "localized_name": "cnet_images",
-                "name": "cnet_images",
-                "shape": 6,
-                "type": "IMAGE",
-                "links": null
-              }
-            ],
-            "title": "HandDetailer (pipe)",
-            "properties": {
-              "cnr_id": "comfyui-impact-pack",
-              "ver": "df330c1b06c094b2b7c4c606fb6f6dac48d39864",
-              "Node name for S&R": "FaceDetailerPipe",
-              "aux_id": "ltdrdata/ComfyUI-Impact-Pack",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "cfg": true,
-                  "seed": true,
-                  "cycle": true,
-                  "steps": true,
-                  "denoise": true,
-                  "feather": true,
-                  "max_size": true,
-                  "drop_size": true,
-                  "scheduler": true,
-                  "guide_size": true,
-                  "noise_mask": true,
-                  "sam_dilation": true,
-                  "sampler_name": true,
-                  "tiled_decode": true,
-                  "tiled_encode": true,
-                  "bbox_dilation": true,
-                  "force_inpaint": true,
-                  "inpaint_model": true,
-                  "refiner_ratio": true,
-                  "sam_threshold": true,
-                  "bbox_threshold": true,
-                  "guide_size_for": true,
-                  "bbox_crop_factor": true,
-                  "noise_mask_feather": true,
-                  "sam_bbox_expansion": true,
-                  "sam_detection_hint": true,
-                  "sam_mask_hint_threshold": true,
-                  "sam_mask_hint_use_negative": true
-                }
-              }
-            },
-            "widgets_values": [
-              512,
-              true,
-              1024,
-              952138206428205,
-              "randomize",
-              22,
-              6,
-              "euler_ancestral",
-              "karras",
-              0.26000000000000006,
-              10,
-              true,
-              true,
-              0.45000000000000007,
-              8,
-              3,
-              "none",
-              20,
-              0.45,
-              0,
-              0.7,
-              "False",
-              10,
-              0.2,
-              1,
-              true,
-              20,
-              false,
-              false
-            ],
-            "color": "#223",
-            "bgcolor": "#335",
-            "shape": 1
-          },
-          {
-            "id": 369,
-            "type": "EditDetailerPipe",
-            "pos": [
-              -24.95653024927106,
-              319.59452311962195
-            ],
-            "size": [
-              232.302734375,
-              316
-            ],
-            "flags": {
-              "collapsed": false
-            },
-            "order": 4,
-            "mode": 0,
-            "inputs": [
-              {
-                "label": "detailer_pipe",
-                "localized_name": "detailer_pipe",
-                "name": "detailer_pipe",
-                "type": "DETAILER_PIPE",
-                "link": 1137
-              },
-              {
-                "label": "model",
-                "localized_name": "model",
-                "name": "model",
-                "shape": 7,
-                "type": "MODEL",
-                "link": null
-              },
-              {
-                "label": "clip",
-                "localized_name": "clip",
-                "name": "clip",
-                "shape": 7,
-                "type": "CLIP",
-                "link": null
-              },
-              {
-                "label": "vae",
-                "localized_name": "vae",
-                "name": "vae",
-                "shape": 7,
-                "type": "VAE",
-                "link": null
-              },
-              {
-                "label": "positive",
-                "localized_name": "positive",
-                "name": "positive",
-                "shape": 7,
-                "type": "CONDITIONING",
-                "link": null
-              },
-              {
-                "label": "negative",
-                "localized_name": "negative",
-                "name": "negative",
-                "shape": 7,
-                "type": "CONDITIONING",
-                "link": null
-              },
-              {
-                "label": "bbox_detector",
-                "localized_name": "bbox_detector",
-                "name": "bbox_detector",
-                "shape": 7,
-                "type": "BBOX_DETECTOR",
-                "link": 935
-              },
-              {
-                "label": "sam_model",
-                "localized_name": "sam_model",
-                "name": "sam_model",
-                "shape": 7,
-                "type": "SAM_MODEL",
-                "link": null
-              },
-              {
-                "label": "segm_detector",
-                "localized_name": "segm_detector",
-                "name": "segm_detector",
-                "shape": 7,
-                "type": "SEGM_DETECTOR",
-                "link": null
-              },
-              {
-                "label": "detailer_hook",
-                "localized_name": "detailer_hook",
-                "name": "detailer_hook",
-                "shape": 7,
-                "type": "DETAILER_HOOK",
-                "link": null
-              }
-            ],
-            "outputs": [
-              {
-                "label": "detailer_pipe",
-                "localized_name": "detailer_pipe",
-                "name": "detailer_pipe",
-                "type": "DETAILER_PIPE",
-                "links": [
-                  973
-                ]
-              }
-            ],
-            "properties": {
-              "cnr_id": "comfyui-impact-pack",
-              "ver": "df330c1b06c094b2b7c4c606fb6f6dac48d39864",
-              "Node name for S&R": "EditDetailerPipe",
-              "aux_id": "ltdrdata/ComfyUI-Impact-Pack",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "wildcard": true,
-                  "Select to add LoRA": true,
-                  "Select to add Wildcard": true
-                }
-              }
-            },
-            "widgets_values": [
-              "{hand, perfect hands|hand, good correct hands}",
-              "Select the LoRA to add to the text",
-              "Select Wildcard 🟢 Full Cache"
-            ],
-            "color": "#223",
-            "bgcolor": "#335",
-            "shape": 1
-          },
-          {
-            "id": 391,
-            "type": "easy int",
-            "pos": [
-              -247.38107299804688,
-              525.2661743164062
-            ],
-            "size": [
-              210,
-              58
-            ],
-            "flags": {},
-            "order": 3,
-            "mode": 0,
-            "inputs": [],
-            "outputs": [
-              {
-                "label": "int",
-                "localized_name": "int",
-                "name": "int",
-                "type": "INT",
-                "links": [
-                  974
-                ]
-              }
-            ],
-            "title": "Detailer Steps",
-            "properties": {
-              "cnr_id": "comfyui-easy-use",
-              "ver": "717092a3ceb51c474b5b3f77fc188979f0db9d67",
-              "Node name for S&R": "easy int",
-              "aux_id": "yolain/ComfyUI-Easy-Use",
-              "ue_properties": {
-                "version": "7.0.1",
-                "widget_ue_connectable": {
-                  "value": true
-                }
-              }
-            },
-            "widgets_values": [
-              10
-            ],
-            "color": "#323",
-            "bgcolor": "#535",
-            "shape": 1
-          }
-        ],
-        "groups": [],
-        "links": [
-          {
-            "id": 935,
-            "origin_id": 368,
-            "origin_slot": 0,
-            "target_id": 369,
-            "target_slot": 6,
-            "type": "BBOX_DETECTOR"
-          },
-          {
-            "id": 973,
-            "origin_id": 369,
-            "origin_slot": 0,
-            "target_id": 378,
-            "target_slot": 1,
-            "type": "DETAILER_PIPE"
-          },
-          {
-            "id": 974,
-            "origin_id": 391,
-            "origin_slot": 0,
-            "target_id": 378,
-            "target_slot": 4,
-            "type": "INT"
-          },
-          {
-            "id": 978,
-            "origin_id": 390,
-            "origin_slot": 0,
-            "target_id": 378,
-            "target_slot": 8,
-            "type": "FLOAT"
-          },
-          {
-            "id": 979,
-            "origin_id": 389,
-            "origin_slot": 0,
-            "target_id": 378,
-            "target_slot": 9,
-            "type": "FLOAT"
-          },
-          {
-            "id": 1137,
-            "origin_id": -10,
-            "origin_slot": 0,
-            "target_id": 369,
-            "target_slot": 0,
-            "type": "DETAILER_PIPE"
-          },
-          {
-            "id": 1136,
-            "origin_id": -10,
-            "origin_slot": 1,
-            "target_id": 378,
-            "target_slot": 0,
-            "type": "IMAGE"
-          },
-          {
-            "id": 1014,
-            "origin_id": -10,
-            "origin_slot": 2,
-            "target_id": 378,
-            "target_slot": 3,
-            "type": "INT"
-          },
-          {
-            "id": 975,
-            "origin_id": -10,
-            "origin_slot": 3,
-            "target_id": 378,
-            "target_slot": 5,
-            "type": "FLOAT"
-          },
-          {
-            "id": 976,
-            "origin_id": -10,
-            "origin_slot": 4,
-            "target_id": 378,
-            "target_slot": 6,
-            "type": "COMBO"
-          },
-          {
-            "id": 977,
-            "origin_id": -10,
-            "origin_slot": 5,
-            "target_id": 378,
-            "target_slot": 7,
-            "type": "COMBO"
-          },
-          {
-            "id": 1125,
-            "origin_id": 378,
-            "origin_slot": 0,
-            "target_id": -20,
-            "target_slot": 0,
-            "type": "IMAGE"
-          },
-          {
-            "id": 1196,
-            "origin_id": 378,
-            "origin_slot": 4,
-            "target_id": -20,
-            "target_slot": 1,
-            "type": "DETAILER_PIPE"
-          }
-        ],
-        "extra": {
-          "ue_links": [],
-          "links_added_by_ue": []
-        }
-      }
-    ]
   },
-  "config": {},
-  "extra": {
-    "ds": {
-      "scale": 0.9090909090909102,
-      "offset": [
-        1043.805360966038,
-        596.4880128059352
+  "490": {
+    "inputs": {
+      "filename_prefix": "ComfyUI",
+      "images": [
+        "485",
+        0
       ]
     },
-    "frontendVersion": "1.42.11",
-    "ovum.cudnn-wrapper-enabled": false
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    }
   },
-  "version": 0.4
+  "495": {
+    "inputs": {
+      "value": 2
+    },
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Int"
+    }
+  },
+  "496": {
+    "inputs": {
+      "value": [
+        "495",
+        0
+      ]
+    },
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Int"
+    }
+  },
+  "497": {
+    "inputs": {
+      "select": [
+        "496",
+        0
+      ],
+      "sel_mode": false,
+      "input1": [
+        "4",
+        2
+      ],
+      "input2": [
+        "498",
+        0
+      ]
+    },
+    "class_type": "ImpactSwitch",
+    "_meta": {
+      "title": "Switch (Any)"
+    }
+  },
+  "498": {
+    "inputs": {
+      "vae_name": "sdxl_vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
+    }
+  },
+  "441:372": {
+    "inputs": {
+      "guide_size": 64,
+      "guide_size_for": true,
+      "max_size": 1024,
+      "seed": [
+        "453",
+        0
+      ],
+      "steps": [
+        "441:385",
+        0
+      ],
+      "cfg": [
+        "449",
+        0
+      ],
+      "sampler_name": "euler_ancestral",
+      "scheduler": "karras",
+      "denoise": [
+        "441:383",
+        0
+      ],
+      "feather": 6,
+      "noise_mask": true,
+      "force_inpaint": true,
+      "bbox_threshold": [
+        "441:357",
+        0
+      ],
+      "bbox_dilation": 10,
+      "bbox_crop_factor": 3,
+      "sam_detection_hint": "none",
+      "sam_dilation": 4,
+      "sam_threshold": 0.9,
+      "sam_bbox_expansion": 0,
+      "sam_mask_hint_threshold": 0.7,
+      "sam_mask_hint_use_negative": "False",
+      "drop_size": 16,
+      "refiner_ratio": 0.2,
+      "cycle": 1,
+      "inpaint_model": true,
+      "noise_mask_feather": 20,
+      "tiled_encode": false,
+      "tiled_decode": false,
+      "image": [
+        "452",
+        0
+      ],
+      "detailer_pipe": [
+        "441:356",
+        0
+      ]
+    },
+    "class_type": "FaceDetailerPipe",
+    "_meta": {
+      "title": "FaceDetailer (pipe)"
+    }
+  },
+  "441:356": {
+    "inputs": {
+      "wildcard": "",
+      "Select to add LoRA": "Select the LoRA to add to the text",
+      "Select to add Wildcard": "Select the Wildcard to add to the text",
+      "detailer_pipe": [
+        "14",
+        0
+      ],
+      "bbox_detector": [
+        "441:384",
+        0
+      ]
+    },
+    "class_type": "EditDetailerPipe",
+    "_meta": {
+      "title": "Edit DetailerPipe"
+    }
+  },
+  "441:383": {
+    "inputs": {
+      "value": 0.4
+    },
+    "class_type": "easy float",
+    "_meta": {
+      "title": "Detailer Denoise"
+    }
+  },
+  "441:357": {
+    "inputs": {
+      "value": 0.3
+    },
+    "class_type": "easy float",
+    "_meta": {
+      "title": "Detailer Threshold"
+    }
+  },
+  "441:385": {
+    "inputs": {
+      "value": 10
+    },
+    "class_type": "easy int",
+    "_meta": {
+      "title": "Detailer Steps"
+    }
+  },
+  "441:384": {
+    "inputs": {
+      "model_name": "bbox/face_yolov8m.pt"
+    },
+    "class_type": "UltralyticsDetectorProvider",
+    "_meta": {
+      "title": "UltralyticsDetectorProvider"
+    }
+  },
+  "442:390": {
+    "inputs": {
+      "value": 0.5
+    },
+    "class_type": "easy float",
+    "_meta": {
+      "title": "Detailer Denoise"
+    }
+  },
+  "442:389": {
+    "inputs": {
+      "value": 0.45
+    },
+    "class_type": "easy float",
+    "_meta": {
+      "title": "Detailer Threshold"
+    }
+  },
+  "442:368": {
+    "inputs": {
+      "model_name": "bbox/hand_yolov8s.pt"
+    },
+    "class_type": "UltralyticsDetectorProvider",
+    "_meta": {
+      "title": "UltralyticsDetectorProvider"
+    }
+  },
+  "442:378": {
+    "inputs": {
+      "guide_size": 512,
+      "guide_size_for": true,
+      "max_size": 1024,
+      "seed": [
+        "453",
+        0
+      ],
+      "steps": [
+        "442:391",
+        0
+      ],
+      "cfg": [
+        "449",
+        0
+      ],
+      "sampler_name": "euler_ancestral",
+      "scheduler": "karras",
+      "denoise": [
+        "442:390",
+        0
+      ],
+      "feather": 10,
+      "noise_mask": true,
+      "force_inpaint": true,
+      "bbox_threshold": [
+        "442:389",
+        0
+      ],
+      "bbox_dilation": 8,
+      "bbox_crop_factor": 3,
+      "sam_detection_hint": "none",
+      "sam_dilation": 20,
+      "sam_threshold": 0.45,
+      "sam_bbox_expansion": 0,
+      "sam_mask_hint_threshold": 0.7,
+      "sam_mask_hint_use_negative": "False",
+      "drop_size": 10,
+      "refiner_ratio": 0.2,
+      "cycle": 1,
+      "inpaint_model": true,
+      "noise_mask_feather": 20,
+      "tiled_encode": false,
+      "tiled_decode": false,
+      "image": [
+        "441:372",
+        0
+      ],
+      "detailer_pipe": [
+        "442:369",
+        0
+      ]
+    },
+    "class_type": "FaceDetailerPipe",
+    "_meta": {
+      "title": "HandDetailer (pipe)"
+    }
+  },
+  "442:369": {
+    "inputs": {
+      "wildcard": "{hand, perfect hands|hand, good correct hands}",
+      "Select to add LoRA": "Select the LoRA to add to the text",
+      "Select to add Wildcard": "Select the Wildcard to add to the text",
+      "detailer_pipe": [
+        "441:372",
+        4
+      ],
+      "bbox_detector": [
+        "442:368",
+        0
+      ]
+    },
+    "class_type": "EditDetailerPipe",
+    "_meta": {
+      "title": "Edit DetailerPipe"
+    }
+  },
+  "442:391": {
+    "inputs": {
+      "value": 10
+    },
+    "class_type": "easy int",
+    "_meta": {
+      "title": "Detailer Steps"
+    }
+  }
 }
