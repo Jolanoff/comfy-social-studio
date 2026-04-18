@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -8,10 +9,12 @@ from app.db.session import get_db
 from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PromptRecord
 from app.schemas.posts import DraftResponse, GenerateRequest, ReviewUpdate
 from app.services.orchestrator import GenerationOrchestrator
+from app.services.storage.local_store import LocalAssetStore
 
 health_router = APIRouter()
 router = APIRouter(dependencies=[Depends(require_api_key)])
 orchestrator = GenerationOrchestrator()
+asset_store = LocalAssetStore()
 
 
 @health_router.get("/health")
@@ -77,6 +80,21 @@ def update_draft(draft_id: int, update: ReviewUpdate, db: Session = Depends(get_
     return {"ok": True, "id": draft.id}
 
 
+def _parse_asset_metadata(asset: GeneratedAsset | None) -> dict:
+    if not asset or not asset.metadata_json:
+        return {}
+    try:
+        return json.loads(asset.metadata_json)
+    except json.JSONDecodeError:
+        return {}
+
+
+def _delete_asset_files(asset: GeneratedAsset | None) -> None:
+    if not asset:
+        return
+    asset_store.delete_generated_asset(asset.file_path, _parse_asset_metadata(asset))
+
+
 @router.delete("/drafts/{draft_id}")
 def delete_draft(draft_id: int, db: Session = Depends(get_db)):
     draft = db.query(PostDraft).filter(PostDraft.id == draft_id).first()
@@ -86,6 +104,7 @@ def delete_draft(draft_id: int, db: Session = Depends(get_db)):
     asset = draft.asset
     prompt = asset.prompt if asset else None
 
+    _delete_asset_files(asset)
     db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft_id).delete()
     db.delete(draft)
 
@@ -100,7 +119,16 @@ def delete_draft(draft_id: int, db: Session = Depends(get_db)):
 
 @router.delete("/drafts")
 def delete_all_drafts(db: Session = Depends(get_db)):
-    deleted = db.query(PostDraft).count()
+    drafts = db.query(PostDraft).all()
+    deleted = len(drafts)
+
+    seen_asset_ids: set[int] = set()
+    for draft in drafts:
+        asset = draft.asset
+        if asset and asset.id not in seen_asset_ids:
+            _delete_asset_files(asset)
+            seen_asset_ids.add(asset.id)
+
     db.query(PlatformDelivery).delete()
     db.query(PostDraft).delete()
     db.query(GeneratedAsset).delete()

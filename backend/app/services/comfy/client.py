@@ -11,6 +11,8 @@ from app.services.comfy.workflow_adapter import WorkflowAdapter
 
 
 class ComfyClient:
+    """Thin ComfyUI API client with extra debugging for slow or flaky history responses."""
+
     def __init__(self, base_url: str | None = None):
         self.base_url = (base_url or settings.comfyui_base_url).rstrip("/")
         self.adapter = WorkflowAdapter()
@@ -65,6 +67,7 @@ class ComfyClient:
             return history
 
     async def poll_until_complete(self, prompt_id: str, client_id: str, workflow: dict | None = None, *, max_attempts: int = 120, interval_seconds: float = 2.0) -> ComfyGenerationResult:
+        """Wait for Comfy history to expose downloadable outputs for the queued prompt."""
         import asyncio
 
         last_history = {}

@@ -80,6 +80,10 @@ export function App() {
   }
 
   async function deleteDraft(id: number) {
+    if (!window.confirm(`Delete draft #${id}? This also removes its stored asset files.`)) {
+      return
+    }
+
     try {
       setBusy(true)
       setError(null)
@@ -94,6 +98,10 @@ export function App() {
   }
 
   async function deleteAllDrafts() {
+    if (!window.confirm('Delete all drafts? This also removes their stored asset and download files.')) {
+      return
+    }
+
     try {
       setBusy(true)
       setError(null)

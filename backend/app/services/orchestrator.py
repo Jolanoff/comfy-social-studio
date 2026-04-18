@@ -16,6 +16,8 @@ from app.services.storage.local_store import LocalAssetStore
 
 
 class GenerationOrchestrator:
+    """Coordinates prompt building, Comfy generation, asset storage, and draft records."""
+
     def __init__(self):
         self.prompt_engine = PromptEngine()
         self.caption_generator = CaptionGenerator()
@@ -45,6 +47,8 @@ class GenerationOrchestrator:
         )
         generated_path, comfy_metadata = await self.comfy.generate_and_download(workflow)
         generated_path_obj = Path(generated_path)
+
+        # Refuse placeholder artifacts here too, so a lower-level regression cannot silently recreate fake drafts.
         if comfy_metadata.get("mode") == "mock-fallback" or generated_path_obj.name == "mock-image.txt":
             raise HTTPException(status_code=502, detail=comfy_metadata.get("reason") or "ComfyUI generation did not produce an importable image")
 
