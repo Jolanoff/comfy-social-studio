@@ -9,7 +9,7 @@ class GenerateRequest(BaseModel):
     raw_prompt: str | None = None
     negative_prompt: str | None = None
     tone: str = "aesthetic"
-    workflow_name: str = "basic_jolan_workflow.json"
+    workflow_name: str = "jolan_advanced_workflow.json"
     target_platforms: list[Literal["x", "instagram", "civitai", "pinterest"]] = ["x"]
     scheduled_for: datetime | None = None
     auto_enhance_prompt: bool = True

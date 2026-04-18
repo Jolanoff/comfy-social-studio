@@ -20,72 +20,19 @@ type ResolutionPreset = {
 }
 
 const resolutionPresets: ResolutionPreset[] = [
-  { label: '1152 × 872', width: 1152, height: 872 },
-  { label: '872 × 1152', width: 872, height: 1152 },
-  { label: '1216 × 832', width: 1216, height: 832 },
+  { label: '768 × 1152', width: 768, height: 1152 },
   { label: '832 × 1216', width: 832, height: 1216 },
-  { label: '1344 × 768', width: 1344, height: 768 },
-  { label: '768 × 1344', width: 768, height: 1344 },
-  { label: '1536 × 640', width: 1536, height: 640 },
-  { label: '640 × 1536', width: 640, height: 1536 },
+  { label: '1024 × 1024', width: 1024, height: 1024 },
+  { label: '1152 × 1728', width: 1152, height: 1728 },
 ]
 
-const pageStyle: React.CSSProperties = {
-  minHeight: '100vh',
-  background: 'radial-gradient(circle at top, #1e1b4b 0%, #0f172a 35%, #020617 100%)',
-  color: '#e5e7eb',
-  fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
-  margin: 0,
-}
-
-const shellStyle: React.CSSProperties = {
-  width: '100%',
-  maxWidth: 1400,
-  margin: '0 auto',
-  padding: '24px 20px 48px',
-  boxSizing: 'border-box',
-}
-
-const panelStyle: React.CSSProperties = {
-  background: 'rgba(15, 23, 42, 0.82)',
-  border: '1px solid rgba(148, 163, 184, 0.16)',
-  borderRadius: 22,
-  boxShadow: '0 24px 80px rgba(0,0,0,0.4)',
-  backdropFilter: 'blur(10px)',
-}
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '12px 14px',
-  borderRadius: 14,
-  border: '1px solid #334155',
-  background: '#020617',
-  color: '#e5e7eb',
-  boxSizing: 'border-box',
-}
-
-const labelStyle: React.CSSProperties = {
-  display: 'grid',
-  gap: 8,
-  fontSize: 13,
-  color: '#cbd5e1',
-}
-
-const buttonBase: React.CSSProperties = {
-  border: 'none',
-  borderRadius: 14,
-  padding: '12px 16px',
-  fontWeight: 700,
-  cursor: 'pointer',
-}
+const defaultNegative = 'cleavage, cleavage cutout, (particles, adversarial_noise:1.2), multiple views, multiple angle, split view, grid view, two shot, outside border, picture frame, framed, border, letterboxed, pillarboxed, 2koma, modern, recent, old, oldest, cartoon, graphic, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured, long body, lowres, bad anatomy, bad hands, missing fingers, extra fingers, 6 fingers, 4 fingers, bad feet, 6 toes, 4 toes, extra digits, extra toe, missing toe, fewer digits, cropped, very displeasing, (worst quality, bad quality:1.2), sketch, jpeg artifacts, signature, watermark, username, (censored, bar_censor, mosaic_censor:1.2), simple background, conjoined, bad ai-generated, body hair, embedding:NEGATIVE_HANDS, embedding:lazyneg,'
 
 export function App() {
   const [drafts, setDrafts] = useState<Draft[]>([])
-  const [theme, setTheme] = useState('cinematic cyberpunk portrait')
-  const [rawPrompt, setRawPrompt] = useState('')
-  const [negativePrompt, setNegativePrompt] = useState('lowres, bad anatomy, malformed hands, watermark, text')
-  const [cfg, setCfg] = useState('8')
-  const [seed, setSeed] = useState('')
+  const [theme, setTheme] = useState('anime portrait concept')
+  const [rawPrompt, setRawPrompt] = useState('masterpiece, dynamic pose, anime illustration, dramatic lighting, detailed character art')
+  const [negativePrompt, setNegativePrompt] = useState(defaultNegative)
   const [selectedResolution, setSelectedResolution] = useState<ResolutionPreset>(resolutionPresets[0])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -96,9 +43,7 @@ export function App() {
     try {
       setError(null)
       const res = await fetch(`${API_BASE}/drafts`, { headers: API_HEADERS })
-      if (!res.ok) {
-        throw new Error(`Backend returned ${res.status}`)
-      }
+      if (!res.ok) throw new Error(`Backend returned ${res.status}`)
       const data = await res.json()
       setDrafts(data)
     } catch (err) {
@@ -118,18 +63,14 @@ export function App() {
           raw_prompt: rawPrompt.trim() || null,
           negative_prompt: negativePrompt.trim() || null,
           tone: 'aesthetic',
-          workflow_name: 'basic_jolan_workflow.json',
+          workflow_name: 'jolan_advanced_workflow.json',
           target_platforms: ['x', 'instagram', 'civitai', 'pinterest'],
           auto_enhance_prompt: true,
-          cfg: cfg.trim() ? Number(cfg) : null,
-          seed: seed.trim() ? Number(seed) : null,
           width: selectedResolution.width,
           height: selectedResolution.height,
         }),
       })
-      if (!res.ok) {
-        throw new Error(`Draft creation failed with ${res.status}`)
-      }
+      if (!res.ok) throw new Error(`Draft creation failed with ${res.status}`)
       await loadDrafts()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create draft')
@@ -143,10 +84,8 @@ export function App() {
       setBusy(true)
       setError(null)
       const res = await fetch(`${API_BASE}/drafts/${id}`, { method: 'DELETE', headers: API_HEADERS })
-      if (!res.ok) {
-        throw new Error(`Delete failed with ${res.status}`)
-      }
-      setDrafts((current) => current.filter((draft) => draft.id !== id))
+      if (!res.ok) throw new Error(`Delete failed with ${res.status}`)
+      await loadDrafts()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete draft')
     } finally {
@@ -159,10 +98,8 @@ export function App() {
       setBusy(true)
       setError(null)
       const res = await fetch(`${API_BASE}/drafts`, { method: 'DELETE', headers: API_HEADERS })
-      if (!res.ok) {
-        throw new Error(`Delete all failed with ${res.status}`)
-      }
-      setDrafts([])
+      if (!res.ok) throw new Error(`Delete all failed with ${res.status}`)
+      await loadDrafts()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete all drafts')
     } finally {
@@ -175,51 +112,62 @@ export function App() {
   }, [])
 
   return (
-    <main style={pageStyle}>
-      <div style={shellStyle}>
+    <main className="min-h-screen bg-slate-950 bg-[radial-gradient(circle_at_top,_rgba(99,102,241,0.20),_transparent_35%),radial-gradient(circle_at_right,_rgba(236,72,153,0.14),_transparent_30%)] text-slate-100">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 lg:px-6 lg:py-8">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-3xl font-bold tracking-tight">Comfy Social Studio</h1>
+          <p className="text-sm text-slate-400">Advanced ComfyUI workflow, remote-safe generation, and fast review.</p>
+        </div>
+
         {error && (
-          <div style={{ ...panelStyle, padding: 16, marginBottom: 20, borderColor: 'rgba(248, 113, 113, 0.45)', background: 'rgba(127, 29, 29, 0.28)', color: '#fecaca' }}>
-            <strong>Something broke:</strong> {error}
+          <div className="rounded-2xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-sm text-red-200">
+            <span className="font-semibold">Something broke:</span> {error}
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 430px) minmax(0, 1fr)', gap: 24, alignItems: 'start' }}>
-          <section style={{ ...panelStyle, padding: 22, position: 'sticky', top: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>Create</div>
-              <span style={{ color: '#94a3b8', fontSize: 12 }}>{busy ? 'Working...' : 'Ready'}</span>
+        <div className="grid gap-6 lg:grid-cols-[420px_minmax(0,1fr)]">
+          <section className="rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 backdrop-blur lg:sticky lg:top-4 lg:h-fit">
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-semibold">Create draft</h2>
+                <p className="text-xs text-slate-400">Only prompt and size are exposed. Workflow defaults stay in ComfyUI JSON.</p>
+              </div>
+              <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-300">{busy ? 'Working…' : 'Ready'}</span>
             </div>
 
-            <div style={{ display: 'grid', gap: 14 }}>
-              <label style={labelStyle}>
-                Theme
-                <input value={theme} onChange={(e) => setTheme(e.target.value)} placeholder="Theme" style={inputStyle} />
+            <div className="space-y-4">
+              <label className="block text-sm text-slate-300">
+                <span className="mb-2 block font-medium">Theme</span>
+                <input
+                  value={theme}
+                  onChange={(e) => setTheme(e.target.value)}
+                  className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-indigo-400"
+                />
               </label>
 
-              <label style={labelStyle}>
-                Positive prompt
-                <textarea value={rawPrompt} onChange={(e) => setRawPrompt(e.target.value)} placeholder="Describe exactly what you want" rows={5} style={{ ...inputStyle, resize: 'vertical' }} />
+              <label className="block text-sm text-slate-300">
+                <span className="mb-2 block font-medium">Positive prompt</span>
+                <textarea
+                  value={rawPrompt}
+                  onChange={(e) => setRawPrompt(e.target.value)}
+                  rows={7}
+                  className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-indigo-400"
+                />
               </label>
 
-              <label style={labelStyle}>
-                Negative prompt
-                <textarea value={negativePrompt} onChange={(e) => setNegativePrompt(e.target.value)} placeholder="What to avoid" rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
+              <label className="block text-sm text-slate-300">
+                <span className="mb-2 block font-medium">Negative prompt</span>
+                <textarea
+                  value={negativePrompt}
+                  onChange={(e) => setNegativePrompt(e.target.value)}
+                  rows={8}
+                  className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-indigo-400"
+                />
               </label>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-                <label style={labelStyle}>
-                  CFG
-                  <input value={cfg} onChange={(e) => setCfg(e.target.value)} placeholder="8" style={inputStyle} />
-                </label>
-                <label style={labelStyle}>
-                  Seed
-                  <input value={seed} onChange={(e) => setSeed(e.target.value)} placeholder="Leave empty for random" style={inputStyle} />
-                </label>
-              </div>
-
-              <div style={{ ...panelStyle, padding: 14, background: 'rgba(30, 41, 59, 0.45)', borderRadius: 18, boxShadow: 'none' }}>
-                <div style={{ color: '#93c5fd', fontSize: 13, fontWeight: 700, marginBottom: 12 }}>SDXL Sizes W × H</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+                <div className="mb-3 text-sm font-medium text-slate-200">Resolution</div>
+                <div className="grid grid-cols-2 gap-3">
                   {resolutionPresets.map((preset) => {
                     const active = preset.width === selectedResolution.width && preset.height === selectedResolution.height
                     return (
@@ -227,14 +175,11 @@ export function App() {
                         key={preset.label}
                         type="button"
                         onClick={() => setSelectedResolution(preset)}
-                        style={{
-                          ...buttonBase,
-                          textAlign: 'left',
-                          background: active ? 'linear-gradient(135deg, rgba(59,130,246,0.35), rgba(168,85,247,0.35))' : 'rgba(15, 23, 42, 0.95)',
-                          color: active ? '#eff6ff' : '#cbd5e1',
-                          border: active ? '1px solid rgba(96,165,250,0.7)' : '1px solid rgba(148,163,184,0.15)',
-                          boxShadow: active ? '0 0 0 1px rgba(96,165,250,0.2) inset' : 'none',
-                        }}
+                        className={`rounded-2xl border px-4 py-3 text-left text-sm font-medium transition ${
+                          active
+                            ? 'border-indigo-400 bg-indigo-500/20 text-indigo-100'
+                            : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
+                        }`}
                       >
                         {preset.label}
                       </button>
@@ -243,76 +188,75 @@ export function App() {
                 </div>
               </div>
 
-              <button
-                onClick={createDraft}
-                disabled={busy}
-                style={{ ...buttonBase, background: 'linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%)', color: 'white' }}
-              >
-                {busy ? 'Generating...' : 'Create Draft'}
-              </button>
-
-              <button
-                onClick={deleteAllDrafts}
-                disabled={busy || drafts.length === 0}
-                style={{ ...buttonBase, background: '#111827', color: '#fca5a5', border: '1px solid #7f1d1d' }}
-              >
-                Delete all drafts
-              </button>
+              <div className="flex gap-3">
+                <button
+                  onClick={createDraft}
+                  disabled={busy}
+                  className="flex-1 rounded-2xl bg-gradient-to-r from-indigo-500 to-fuchsia-500 px-4 py-3 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {busy ? 'Generating…' : 'Generate draft'}
+                </button>
+                <button
+                  onClick={deleteAllDrafts}
+                  disabled={busy || drafts.length === 0}
+                  className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Clear all
+                </button>
+              </div>
             </div>
           </section>
 
-          <section style={{ display: 'grid', gap: 18 }}>
+          <section className="space-y-5">
             {drafts.length === 0 ? (
-              <div style={{ ...panelStyle, padding: 28, color: '#94a3b8' }}>
-                No drafts yet. Generate one and it’ll show up here with the image preview.
+              <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">
+                No drafts yet. Generate one and it’ll appear here automatically.
               </div>
             ) : (
               drafts.map((draft) => {
                 const imageSrc = draft.image_url ? `${backendOrigin}${draft.image_url}` : null
                 return (
-                  <article key={draft.id} style={{ ...panelStyle, overflow: 'hidden' }}>
-                    <div style={{ padding: 22, borderBottom: '1px solid rgba(148, 163, 184, 0.12)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 12 }}>
+                  <article key={draft.id} className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/80 shadow-2xl shadow-black/20 backdrop-blur">
+                    <div className="border-b border-slate-800 px-5 py-4">
+                      <div className="mb-3 flex items-start justify-between gap-4">
                         <div>
-                          <div style={{ color: '#60a5fa', fontSize: 12, fontWeight: 700, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 8 }}>
-                            Draft #{draft.id}
-                          </div>
-                          <h3 style={{ margin: 0, fontSize: 22 }}>{draft.title}</h3>
+                          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">Draft #{draft.id}</div>
+                          <h3 className="text-xl font-semibold text-slate-100">{draft.title}</h3>
                         </div>
                         <button
                           onClick={() => deleteDraft(draft.id)}
                           disabled={busy}
-                          style={{ ...buttonBase, background: '#111827', color: '#fca5a5', border: '1px solid rgba(248, 113, 113, 0.25)', padding: '10px 14px' }}
+                          className="rounded-2xl border border-red-900 bg-red-950/40 px-3 py-2 text-sm font-medium text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           Delete
                         </button>
                       </div>
 
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
-                        <span style={{ background: 'rgba(96, 165, 250, 0.15)', color: '#93c5fd', padding: '6px 10px', borderRadius: 999, fontSize: 12 }}>
+                      <div className="mb-4 flex flex-wrap gap-2">
+                        <span className="rounded-full border border-indigo-400/40 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-200">
                           {draft.status}
                         </span>
                         {draft.target_platforms.map((platform) => (
-                          <span key={platform} style={{ background: 'rgba(168, 85, 247, 0.14)', color: '#d8b4fe', padding: '6px 10px', borderRadius: 999, fontSize: 12 }}>
+                          <span key={platform} className="rounded-full border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-1 text-xs font-medium text-fuchsia-200">
                             {platform}
                           </span>
                         ))}
                       </div>
 
-                      <p style={{ margin: '0 0 12px', color: '#dbeafe', whiteSpace: 'pre-wrap' }}>{draft.caption}</p>
-                      <p style={{ margin: 0, color: '#94a3b8' }}>{draft.hashtags}</p>
+                      <p className="mb-3 whitespace-pre-wrap text-sm leading-6 text-slate-200">{draft.caption}</p>
+                      <p className="text-sm text-slate-400">{draft.hashtags}</p>
                     </div>
 
                     {imageSrc ? (
-                      <div style={{ padding: 22 }}>
+                      <div className="px-5 py-5">
                         <img
                           src={imageSrc}
                           alt={draft.title}
-                          style={{ width: '100%', maxHeight: 760, objectFit: 'contain', borderRadius: 18, display: 'block', background: '#020617' }}
+                          className="block max-h-[820px] w-full rounded-2xl bg-slate-950 object-contain"
                         />
                       </div>
                     ) : (
-                      <div style={{ padding: 22, color: '#94a3b8' }}>No image preview available for this draft yet.</div>
+                      <div className="px-5 py-5 text-sm text-slate-400">No image preview available yet.</div>
                     )}
                   </article>
                 )

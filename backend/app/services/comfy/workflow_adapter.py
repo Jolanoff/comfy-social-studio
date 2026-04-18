@@ -2,6 +2,11 @@ from copy import deepcopy
 
 
 class WorkflowAdapter:
+    POSITIVE_NODE_TITLE = "POSITIVE"
+    NEGATIVE_NODE_TITLE = "NEGATIVE"
+    WIDTH_NODE_TITLE = "WIDTH"
+    HEIGHT_NODE_TITLE = "HEIGHT"
+
     def normalize_for_api(self, workflow: dict) -> dict:
         if isinstance(workflow, dict) and "nodes" in workflow:
             return self._graph_to_prompt_api(workflow)
@@ -38,13 +43,18 @@ class WorkflowAdapter:
                 node_type = node.get("type")
                 title = (node.get("title") or "").upper()
                 widgets = node.get("widgets_values") or []
-                if node_type == "ImpactWildcardEncode" and title == "POSITIVE" and len(widgets) > 1:
+                if node_type == "ImpactWildcardEncode" and title == self.POSITIVE_NODE_TITLE and len(widgets) > 1:
                     widgets[1] = positive_prompt
-                elif node_type == "ImpactWildcardEncode" and title == "NEGATIVE" and len(widgets) > 1 and negative_prompt:
+                elif node_type == "ImpactWildcardEncode" and title == self.NEGATIVE_NODE_TITLE and len(widgets) > 1 and negative_prompt:
                     widgets[1] = negative_prompt
-                elif node_type == "EmptyLatentImage":
-                    self._set_widget_value(node, "width", width)
-                    self._set_widget_value(node, "height", height)
+                elif node_type in {"easy int", "PrimitiveInt", "EmptyLatentImage"}:
+                    if title == self.WIDTH_NODE_TITLE:
+                        self._set_primary_widget_value(node, width)
+                    elif title == self.HEIGHT_NODE_TITLE:
+                        self._set_primary_widget_value(node, height)
+                    elif node_type == "EmptyLatentImage":
+                        self._set_widget_value(node, "width", width)
+                        self._set_widget_value(node, "height", height)
                 elif node_type == "KSampler":
                     self._set_widget_value(node, "cfg", cfg)
                     self._set_widget_value(node, "seed", seed)
@@ -151,3 +161,10 @@ class WorkflowAdapter:
             if name == widget_name and idx < len(widgets):
                 widgets[idx] = value
                 return
+
+    def _set_primary_widget_value(self, node: dict, value):
+        if value is None:
+            return
+        widgets = node.get("widgets_values") or []
+        if widgets:
+            widgets[0] = value
