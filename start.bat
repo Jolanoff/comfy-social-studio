@@ -6,6 +6,7 @@ cd /d "%~dp0"
 set "BACKEND_DIR=%CD%\backend"
 set "FRONTEND_DIR=%CD%\frontend"
 set "VENV_DIR=%BACKEND_DIR%\.venv"
+set "ENV_FILE=%BACKEND_DIR%\.env"
 set "API_HOST=0.0.0.0"
 set "API_PORT=8000"
 set "WEB_HOST=0.0.0.0"
@@ -36,6 +37,15 @@ if not %errorlevel%==0 (
   exit /b 1
 )
 
+if exist "%ENV_FILE%" (
+  for /f "usebackq tokens=1,* delims==" %%A in ("%ENV_FILE%") do (
+    if /I not "%%~A"=="" if /I not "%%~A:~0,1%%"=="#" set "%%~A=%%~B"
+  )
+)
+
+if defined COMFY_SOCIAL_API_KEY set "VITE_API_KEY=%COMFY_SOCIAL_API_KEY%"
+if not defined VITE_API_BASE_URL set "VITE_API_BASE_URL=http://127.0.0.1:%API_PORT%"
+
 if not exist "%VENV_DIR%\Scripts\python.exe" (
   echo Creating backend virtual environment...
   call %PYTHON_CMD% -m venv "%VENV_DIR%"
@@ -57,6 +67,11 @@ echo Backend local:    http://%DISPLAY_API_HOST%:%API_PORT%
 echo Frontend local:   http://%DISPLAY_WEB_HOST%:%WEB_PORT%
 echo Backend tailnet:  http://YOUR-TAILSCALE-IP:%API_PORT%
 echo Frontend tailnet: http://YOUR-TAILSCALE-IP:%WEB_PORT%
+if defined COMFY_SOCIAL_API_KEY (
+  echo API key loaded from backend\.env
+) else (
+  echo Warning: COMFY_SOCIAL_API_KEY not found in backend\.env
+)
 echo.
 echo Opening backend and frontend in separate windows...
 echo.

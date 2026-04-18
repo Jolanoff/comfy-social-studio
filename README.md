@@ -70,11 +70,8 @@ This starts both the backend and frontend together.
 ```env
 COMFY_SOCIAL_ALLOWED_ORIGINS=http://100.116.24.72:4173,http://127.0.0.1:4173,http://localhost:4173
 ```
-4. In the frontend shell, set the same API key before starting Vite:
-```bat
-set VITE_API_KEY=your-secret-here
-```
-5. If needed, point the frontend at a specific backend URL:
+4. `start.bat` now reads `backend/.env` and automatically passes `COMFY_SOCIAL_API_KEY` into the frontend as `VITE_API_KEY`
+5. If needed, you can still override the frontend backend URL manually before launch:
 ```bat
 set VITE_API_BASE_URL=http://100.116.24.72:8000
 ```
