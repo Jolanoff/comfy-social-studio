@@ -50,13 +50,20 @@ It prepares platform-ready draft payloads and scheduling metadata, but does not 
 ## Run locally
 
 ### One click
+
+#### macOS / Linux
 ```bash
 ./start.sh
 ```
 
+#### Windows
+```bat
+start.bat
+```
+
 This starts both the backend and frontend together.
 
-Modes:
+Shell launcher modes:
 ```bash
 ./start.sh local   # local Python + npm
 ./start.sh docker  # Docker Compose
