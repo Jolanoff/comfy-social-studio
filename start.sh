@@ -65,8 +65,28 @@ ensure_backend_deps() {
 }
 
 ensure_frontend_deps() {
+  local needs_install=0
+
   if [[ ! -d "$FRONTEND_DIR/node_modules" ]]; then
-    npm --prefix "$FRONTEND_DIR" install >/dev/null
+    needs_install=1
+  fi
+  if [[ ! -f "$FRONTEND_DIR/node_modules/.bin/vite" ]]; then
+    needs_install=1
+  fi
+  if [[ ! -d "$FRONTEND_DIR/node_modules/@rollup/rollup-linux-x64-gnu" ]]; then
+    needs_install=1
+  fi
+
+  if [[ "$needs_install" -eq 1 ]]; then
+    rm -rf "$FRONTEND_DIR/node_modules"
+    npm --prefix "$FRONTEND_DIR" install >/dev/null || return 1
+  fi
+
+  if [[ -f "$FRONTEND_DIR/node_modules/.bin/vite" ]]; then
+    chmod +x "$FRONTEND_DIR/node_modules/.bin/vite" || true
+  fi
+  if [[ -f "$FRONTEND_DIR/node_modules/vite/bin/vite.js" ]]; then
+    chmod +x "$FRONTEND_DIR/node_modules/vite/bin/vite.js" || true
   fi
 }
 
