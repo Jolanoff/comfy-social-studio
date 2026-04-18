@@ -109,6 +109,7 @@ class ComfyClient:
                     "filename": filename,
                     "subfolder": image.get("subfolder", ""),
                     "type": image.get("type", "output"),
+                    "raw": image,
                 })
 
         return preferred_images or fallback_images

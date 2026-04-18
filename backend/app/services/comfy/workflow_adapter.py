@@ -83,6 +83,11 @@ class WorkflowAdapter:
                     inputs["width"] = width
                 if height is not None:
                     inputs["height"] = height
+            elif class_type == "easy hiresFix":
+                if width is not None:
+                    inputs["width"] = width
+                if height is not None:
+                    inputs["height"] = height
             elif class_type == "KSampler":
                 if cfg is not None:
                     inputs["cfg"] = cfg
