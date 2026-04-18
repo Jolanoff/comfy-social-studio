@@ -19,6 +19,8 @@ frontend/dist/
 # Logs
 *.log
 
+.env
+
 # OS/editor
 .DS_Store
 .vscode/
