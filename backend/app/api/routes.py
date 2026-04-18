@@ -119,6 +119,13 @@ def serialize_draft(draft: PostDraft):
             relative = normalized.split(marker, 1)[1]
             image_url = f"/assets/{relative}"
 
+    metadata = {}
+    if asset and asset.metadata_json:
+        try:
+            metadata = json.loads(asset.metadata_json)
+        except json.JSONDecodeError:
+            metadata = {}
+
     return {
         "id": draft.id,
         "title": draft.title,
@@ -130,4 +137,8 @@ def serialize_draft(draft: PostDraft):
         "scheduled_for": draft.scheduled_for.isoformat() if draft.scheduled_for else None,
         "image_url": image_url,
         "asset_id": asset.id if asset else None,
+        "generation_mode": metadata.get("mode"),
+        "generation_reason": metadata.get("reason"),
+        "downloaded_to": metadata.get("comfy", {}).get("downloaded_to") or metadata.get("downloaded_to"),
+        "selected_output": metadata.get("comfy", {}).get("selected_output") or metadata.get("selected_output"),
     }
