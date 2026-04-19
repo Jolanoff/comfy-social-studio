@@ -94,23 +94,35 @@ def update_draft(draft_id: int, update: ReviewUpdate, db: Session = Depends(get_
 
 @router.post("/characters")
 def create_saved_character(request: SavedCharacterCreate, db: Session = Depends(get_db)):
-    draft = db.query(PostDraft).filter(PostDraft.id == request.draft_id).first()
-    if not draft or not draft.asset:
-        raise HTTPException(status_code=404, detail="Draft not found")
+    if request.draft_id is not None:
+        draft = db.query(PostDraft).filter(PostDraft.id == request.draft_id).first()
+        if not draft or not draft.asset:
+            raise HTTPException(status_code=404, detail="Draft not found")
 
-    prompt = draft.asset.prompt
-    if not prompt:
-        raise HTTPException(status_code=400, detail="Draft has no reusable prompt")
+        prompt = draft.asset.prompt
+        if not prompt:
+            raise HTTPException(status_code=400, detail="Draft has no reusable prompt")
 
-    metadata = _parse_asset_metadata(draft.asset)
-    character = SavedCharacter(
-        name=request.name.strip(),
-        prompt_id=prompt.id,
-        preview_asset_id=draft.asset.id,
-        positive_prompt=prompt.enhanced_prompt or prompt.raw_prompt,
-        negative_prompt=metadata.get("negative_prompt"),
-        notes=request.notes.strip() if request.notes else None,
-    )
+        metadata = _parse_asset_metadata(draft.asset)
+        character = SavedCharacter(
+            name=request.name.strip(),
+            prompt_id=prompt.id,
+            preview_asset_id=draft.asset.id,
+            positive_prompt=prompt.enhanced_prompt or prompt.raw_prompt,
+            negative_prompt=metadata.get("negative_prompt"),
+            notes=request.notes.strip() if request.notes else None,
+        )
+    else:
+        positive_prompt = (request.positive_prompt or '').strip()
+        if not positive_prompt:
+            raise HTTPException(status_code=400, detail="Positive prompt is required when creating a character manually")
+        character = SavedCharacter(
+            name=request.name.strip(),
+            positive_prompt=positive_prompt,
+            negative_prompt=(request.negative_prompt or '').strip() or None,
+            notes=request.notes.strip() if request.notes else None,
+        )
+
     db.add(character)
     db.commit()
     db.refresh(character)

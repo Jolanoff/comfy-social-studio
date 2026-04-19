@@ -206,6 +206,10 @@ export function App() {
   const [theme, setTheme] = useState(stored.theme)
   const [rawPrompt, setRawPrompt] = useState(stored.rawPrompt)
   const [negativePrompt, setNegativePrompt] = useState(stored.negativePrompt)
+  const [manualCharacterName, setManualCharacterName] = useState('')
+  const [manualCharacterPrompt, setManualCharacterPrompt] = useState('')
+  const [manualCharacterNegative, setManualCharacterNegative] = useState('')
+  const [manualCharacterNotes, setManualCharacterNotes] = useState('')
   const [selectedDraft, setSelectedDraft] = useState<Draft | null>(null)
   const [activeView, setActiveView] = useState<ActiveView>('gallery')
   const [error, setError] = useState<string | null>(null)
@@ -357,6 +361,38 @@ export function App() {
       setActiveView('characters')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save character')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function createCharacterManually() {
+    if (!manualCharacterName.trim() || !manualCharacterPrompt.trim()) {
+      setError('Manual character creation needs a name and positive prompt')
+      return
+    }
+
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/characters`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...API_HEADERS },
+        body: JSON.stringify({
+          name: manualCharacterName.trim(),
+          positive_prompt: manualCharacterPrompt.trim(),
+          negative_prompt: manualCharacterNegative.trim() || null,
+          notes: manualCharacterNotes.trim() || null,
+        }),
+      })
+      if (!res.ok) throw new Error(`Manual character creation failed with ${res.status}`)
+      setManualCharacterName('')
+      setManualCharacterPrompt('')
+      setManualCharacterNegative('')
+      setManualCharacterNotes('')
+      await loadDrafts({ silent: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create character')
     } finally {
       setBusy(false)
     }
@@ -556,10 +592,64 @@ export function App() {
           </section>
 
           <section className="space-y-5">
+            {activeView === 'characters' && (
+              <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 backdrop-blur">
+                <div className="mb-4">
+                  <h2 className="text-lg font-semibold text-slate-100">Create saved character</h2>
+                  <p className="mt-1 text-sm text-slate-400">Make a reusable character directly here, even without a draft image yet.</p>
+                </div>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <label className="block text-sm text-slate-300">
+                    <span className="mb-2 block font-medium">Character name</span>
+                    <input
+                      value={manualCharacterName}
+                      onChange={(e) => setManualCharacterName(e.target.value)}
+                      className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-sky-400"
+                    />
+                  </label>
+                  <label className="block text-sm text-slate-300">
+                    <span className="mb-2 block font-medium">Notes (optional)</span>
+                    <input
+                      value={manualCharacterNotes}
+                      onChange={(e) => setManualCharacterNotes(e.target.value)}
+                      className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-sky-400"
+                    />
+                  </label>
+                  <label className="block text-sm text-slate-300 lg:col-span-2">
+                    <span className="mb-2 block font-medium">Positive prompt</span>
+                    <textarea
+                      value={manualCharacterPrompt}
+                      onChange={(e) => setManualCharacterPrompt(e.target.value)}
+                      rows={5}
+                      className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-sky-400"
+                    />
+                  </label>
+                  <label className="block text-sm text-slate-300 lg:col-span-2">
+                    <span className="mb-2 block font-medium">Negative prompt (optional)</span>
+                    <textarea
+                      value={manualCharacterNegative}
+                      onChange={(e) => setManualCharacterNegative(e.target.value)}
+                      rows={4}
+                      className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-sky-400"
+                    />
+                  </label>
+                </div>
+                <div className="mt-4 flex justify-end">
+                  <button
+                    onClick={createCharacterManually}
+                    disabled={busy}
+                    className="rounded-2xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Create saved character
+                  </button>
+                </div>
+              </div>
+            )}
+
             {activeView === 'characters' ? (
               characters.length === 0 ? (
                 <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">
-                  No saved characters yet. Save one from a draft you like and it will show up here.
+                  No saved characters yet. Save one from a draft you like or create one manually above.
                 </div>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

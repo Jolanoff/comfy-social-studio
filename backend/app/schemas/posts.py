@@ -5,8 +5,10 @@ from pydantic import BaseModel, Field
 
 
 class SavedCharacterCreate(BaseModel):
-    draft_id: int
+    draft_id: int | None = None
     name: str = Field(..., min_length=1, max_length=255)
+    positive_prompt: str | None = None
+    negative_prompt: str | None = None
     notes: str | None = None
 
 
