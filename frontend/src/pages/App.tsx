@@ -332,10 +332,14 @@ export function App() {
                     <article
                       key={draft.id}
                       className="group relative overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/80 shadow-2xl shadow-black/20 backdrop-blur"
+                    
                     >
                       <div className="relative aspect-[4/5] overflow-hidden bg-slate-950">
                         {imageSrc && !imageSrc.endsWith('mock-image.txt') ? (
-                          <img src={imageSrc} alt={draft.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]" />
+                          <img 
+                       onClick={() => setSelectedDraft(draft)}
+
+                          src={imageSrc} alt={draft.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]" />
                         ) : (
                           <div className="flex h-full items-center justify-center px-4 text-center text-sm text-slate-400">
                             {draft.generation_mode === 'mock-fallback'
@@ -375,12 +379,7 @@ export function App() {
                           >
                             Delete
                           </button>
-                          <button
-                            onClick={() => setSelectedDraft(draft)}
-                            className="pointer-events-auto rounded-xl bg-slate-100/90 px-3 py-2 text-xs font-semibold text-slate-900 shadow-lg transition hover:bg-white"
-                          >
-                            View details
-                          </button>
+                          
                         </div>
                       </div>
 
