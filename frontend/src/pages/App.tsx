@@ -2,10 +2,20 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { DraftCard } from '../components/DraftCard'
 import { CharacterCard } from '../components/CharacterCard'
 import { DraftDetailsModal } from '../components/DraftDetailsModal'
+import { ConfirmModal } from '../components/ConfirmModal'
+import { SaveCharacterModal } from '../components/SaveCharacterModal'
+import { ThemeModal } from '../components/ThemeModal'
 import { API_BASE, API_HEADERS } from '../lib/api'
-import { applyThemePrompt, buildThemeId, defaultThemes, loadThemes, saveThemes, stripThemePrompt, type PromptTheme } from '../lib/themes'
+import { applyThemePrompt, buildThemeId, loadThemes, saveThemes, stripThemePrompt, type PromptTheme } from '../lib/themes'
 import type { ActiveView, Draft, SavedCharacter } from '../lib/types'
 import { defaultNegative, loadStoredPrompts } from '../lib/utils'
+
+type PendingDelete =
+  | { type: 'theme'; id: string; title: string; description: string }
+  | { type: 'character'; id: number; title: string; description: string }
+  | { type: 'draft'; id: number; title: string; description: string }
+  | { type: 'drafts'; title: string; description: string }
+  | null
 
 export function App() {
   const stored = useMemo(() => loadStoredPrompts(), [])
@@ -21,6 +31,9 @@ export function App() {
   const [manualCharacterNegative, setManualCharacterNegative] = useState('')
   const [manualCharacterNotes, setManualCharacterNotes] = useState('')
   const [selectedDraft, setSelectedDraft] = useState<Draft | null>(null)
+  const [draftToSave, setDraftToSave] = useState<Draft | null>(null)
+  const [showThemeModal, setShowThemeModal] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null)
   const [activeView, setActiveView] = useState<ActiveView>('gallery')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -78,23 +91,27 @@ export function App() {
     setRawPrompt(nextPrompt)
   }
 
-  function importTheme() {
-    const label = window.prompt('Theme name')?.trim()
-    if (!label) return
-    const prompt = window.prompt('Theme prompt')?.trim()
-    if (!prompt) return
-    const theme: PromptTheme = { id: buildThemeId(label), label, prompt }
-    setThemes((current) => [...current.filter((item) => item.id !== theme.id), theme])
+  function openThemeModal() {
+    setShowThemeModal(true)
   }
 
-  function deleteTheme() {
+  function saveImportedTheme(payload: { label: string; prompt: string }) {
+    if (!payload.label || !payload.prompt) return
+    const theme: PromptTheme = { id: buildThemeId(payload.label), label: payload.label, prompt: payload.prompt }
+    setThemes((current) => [...current.filter((item) => item.id !== theme.id), theme])
+    setShowThemeModal(false)
+  }
+
+  function requestDeleteTheme() {
     if (!selectedThemeId) return
     const themeToDelete = themes.find((theme) => theme.id === selectedThemeId)
     if (!themeToDelete) return
-    if (!window.confirm(`Delete theme "${themeToDelete.label}"?`)) return
-    setRawPrompt(stripThemePrompt(rawPrompt, themeToDelete.prompt))
-    setSelectedThemeId('')
-    setThemes((current) => current.filter((theme) => theme.id !== themeToDelete.id))
+    setPendingDelete({
+      type: 'theme',
+      id: themeToDelete.id,
+      title: 'Delete theme',
+      description: `Delete theme "${themeToDelete.label}"?`,
+    })
   }
 
   async function createDraft() {
@@ -160,21 +177,24 @@ export function App() {
     }
   }
 
-  async function saveCharacter(draft: Draft) {
-    const suggested = draft.title?.slice(0, 40)?.trim() || 'New character'
-    const name = window.prompt('Character name', suggested)
-    if (!name?.trim()) return
+  function saveCharacter(draft: Draft) {
+    setDraftToSave(draft)
+  }
+
+  async function submitSaveCharacter(name: string) {
+    if (!draftToSave || !name.trim()) return
     try {
       setBusy(true)
       setError(null)
       const res = await fetch(`${API_BASE}/characters`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...API_HEADERS },
-        body: JSON.stringify({ draft_id: draft.id, name: name.trim() }),
+        body: JSON.stringify({ draft_id: draftToSave.id, name: name.trim() }),
       })
       if (!res.ok) throw new Error(`Save character failed with ${res.status}`)
       await loadDrafts({ silent: true })
       setActiveView('characters')
+      setDraftToSave(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save character')
     } finally {
@@ -239,48 +259,62 @@ export function App() {
     }
   }
 
-  async function deleteCharacter(id: number) {
-    if (!window.confirm(`Delete saved character #${id}?`)) return
-    try {
-      setBusy(true)
-      setError(null)
-      const res = await fetch(`${API_BASE}/characters/${id}`, { method: 'DELETE', headers: API_HEADERS })
-      if (!res.ok) throw new Error(`Delete failed with ${res.status}`)
-      await loadDrafts({ silent: true })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete character')
-    } finally {
-      setBusy(false)
-    }
+  function requestDeleteCharacter(id: number) {
+    setPendingDelete({
+      type: 'character',
+      id,
+      title: 'Delete saved character',
+      description: `Delete saved character #${id}?`,
+    })
   }
 
-  async function deleteDraft(id: number) {
-    if (!window.confirm(`Delete draft #${id}? This also removes its stored asset files.`)) return
-    try {
-      setBusy(true)
-      setError(null)
-      const res = await fetch(`${API_BASE}/drafts/${id}`, { method: 'DELETE', headers: API_HEADERS })
-      if (!res.ok) throw new Error(`Delete failed with ${res.status}`)
-      if (selectedDraft?.id === id) setSelectedDraft(null)
-      await loadDrafts({ silent: true })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete draft')
-    } finally {
-      setBusy(false)
-    }
+  function requestDeleteDraft(id: number) {
+    setPendingDelete({
+      type: 'draft',
+      id,
+      title: 'Delete draft',
+      description: `Delete draft #${id}? This also removes its stored asset files.`,
+    })
   }
 
-  async function deleteAllDrafts() {
-    if (!window.confirm('Delete all drafts? This also removes their stored asset and download files.')) return
+  function requestDeleteAllDrafts() {
+    setPendingDelete({
+      type: 'drafts',
+      title: 'Clear all drafts',
+      description: 'Delete all drafts? This also removes their stored asset and download files.',
+    })
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete) return
     try {
       setBusy(true)
       setError(null)
-      const res = await fetch(`${API_BASE}/drafts`, { method: 'DELETE', headers: API_HEADERS })
-      if (!res.ok) throw new Error(`Delete all failed with ${res.status}`)
-      setSelectedDraft(null)
-      await loadDrafts({ silent: true })
+      if (pendingDelete.type === 'theme') {
+        const themeToDelete = themes.find((theme) => theme.id === pendingDelete.id)
+        if (themeToDelete) {
+          setRawPrompt(stripThemePrompt(rawPrompt, themeToDelete.prompt))
+          setSelectedThemeId('')
+          setThemes((current) => current.filter((theme) => theme.id !== themeToDelete.id))
+        }
+      } else if (pendingDelete.type === 'character') {
+        const res = await fetch(`${API_BASE}/characters/${pendingDelete.id}`, { method: 'DELETE', headers: API_HEADERS })
+        if (!res.ok) throw new Error(`Delete failed with ${res.status}`)
+        await loadDrafts({ silent: true })
+      } else if (pendingDelete.type === 'draft') {
+        const res = await fetch(`${API_BASE}/drafts/${pendingDelete.id}`, { method: 'DELETE', headers: API_HEADERS })
+        if (!res.ok) throw new Error(`Delete failed with ${res.status}`)
+        if (selectedDraft?.id === pendingDelete.id) setSelectedDraft(null)
+        await loadDrafts({ silent: true })
+      } else if (pendingDelete.type === 'drafts') {
+        const res = await fetch(`${API_BASE}/drafts`, { method: 'DELETE', headers: API_HEADERS })
+        if (!res.ok) throw new Error(`Delete all failed with ${res.status}`)
+        setSelectedDraft(null)
+        await loadDrafts({ silent: true })
+      }
+      setPendingDelete(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete all drafts')
+      setError(err instanceof Error ? err.message : 'Delete failed')
     } finally {
       setBusy(false)
     }
@@ -325,8 +359,8 @@ export function App() {
                   </select>
                 </label>
                 <div className="flex gap-2">
-                  <button onClick={importTheme} type="button" className="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20">Import theme</button>
-                  <button onClick={deleteTheme} type="button" disabled={!selectedThemeId} className="rounded-2xl border border-red-900 bg-red-950/40 px-3 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Delete theme</button>
+                  <button onClick={openThemeModal} type="button" className="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20">Add theme</button>
+                  <button onClick={requestDeleteTheme} type="button" disabled={!selectedThemeId} className="rounded-2xl border border-red-900 bg-red-950/40 px-3 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Delete theme</button>
                 </div>
               </div>
               <label className="block text-sm text-slate-300"><span className="mb-2 block font-medium">Positive prompt</span><textarea value={rawPrompt} onChange={(e) => setRawPrompt(e.target.value)} rows={7} className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-indigo-400" /></label>
@@ -334,7 +368,7 @@ export function App() {
               <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 text-sm text-slate-400">Resolution stays fixed from the workflow JSON for now.</div>
               <div className="flex gap-3">
                 <button onClick={createDraft} disabled={busy} className="flex-1 rounded-2xl bg-gradient-to-r from-indigo-500 to-fuchsia-500 px-4 py-3 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Generating…' : 'Generate draft'}</button>
-                <button onClick={deleteAllDrafts} disabled={busy || drafts.length === 0} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Clear all</button>
+                <button onClick={requestDeleteAllDrafts} disabled={busy || drafts.length === 0} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Clear all</button>
               </div>
             </div>
           </section>
@@ -357,17 +391,20 @@ export function App() {
             )}
 
             {activeView === 'characters' ? (
-              characters.length === 0 ? <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">No saved characters yet. Save one from a draft you like or create one manually above.</div> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{characters.map((character) => <CharacterCard key={character.id} character={character} backendOrigin={backendOrigin} onUse={applyCharacter} onDelete={deleteCharacter} onUploadImage={uploadCharacterImage} />)}</div>
+              characters.length === 0 ? <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">No saved characters yet. Save one from a draft you like or create one manually above.</div> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{characters.map((character) => <CharacterCard key={character.id} character={character} backendOrigin={backendOrigin} onUse={applyCharacter} onDelete={requestDeleteCharacter} onUploadImage={uploadCharacterImage} />)}</div>
             ) : visibleDrafts.length === 0 ? (
               <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">{activeView === 'favorites' ? 'No favorites yet. Mark an image as favorite and it will show up here.' : 'No drafts yet. Generate one and it’ll appear here automatically.'}</div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleDrafts.map((draft) => <DraftCard key={draft.id} draft={draft} backendOrigin={backendOrigin} busy={busy} onApprove={approveDraft} onDelete={deleteDraft} onToggleFavorite={toggleFavorite} onViewDetails={setSelectedDraft} onSaveCharacter={saveCharacter} />)}</div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleDrafts.map((draft) => <DraftCard key={draft.id} draft={draft} backendOrigin={backendOrigin} busy={busy} onApprove={approveDraft} onDelete={requestDeleteDraft} onToggleFavorite={toggleFavorite} onViewDetails={setSelectedDraft} onSaveCharacter={saveCharacter} />)}</div>
             )}
           </section>
         </div>
       </div>
 
-      {selectedDraft && <DraftDetailsModal draft={selectedDraft} backendOrigin={backendOrigin} busy={busy} onClose={() => setSelectedDraft(null)} onApprove={approveDraft} onToggleFavorite={toggleFavorite} onSaveCharacter={saveCharacter} onDelete={deleteDraft} />}
+      {selectedDraft && <DraftDetailsModal draft={selectedDraft} backendOrigin={backendOrigin} busy={busy} onClose={() => setSelectedDraft(null)} onApprove={approveDraft} onToggleFavorite={toggleFavorite} onSaveCharacter={saveCharacter} onDelete={requestDeleteDraft} />}
+      {showThemeModal && <ThemeModal onSubmit={saveImportedTheme} onClose={() => setShowThemeModal(false)} />}
+      {draftToSave && <SaveCharacterModal defaultName={draftToSave.title?.slice(0, 40)?.trim() || 'New character'} onSubmit={submitSaveCharacter} onClose={() => setDraftToSave(null)} />}
+      {pendingDelete && <ConfirmModal title={pendingDelete.title} description={pendingDelete.description} onConfirm={confirmDelete} onClose={() => setPendingDelete(null)} />}
     </main>
   )
 }
