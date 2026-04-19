@@ -30,7 +30,7 @@ export type SavedCharacter = {
 }
 
 export type PersistedPromptState = {
-  theme: string
+  selectedThemeId: string
   rawPrompt: string
   negativePrompt: string
 }

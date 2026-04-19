@@ -5,7 +5,7 @@ export const STORAGE_KEY = 'comfy-social-studio:last-prompts'
 export const defaultNegative = 'cleavage, cleavage cutout, (particles, adversarial_noise:1.2), multiple views, multiple angle, split view, grid view, two shot, outside border, picture frame, framed, border, letterboxed, pillarboxed, 2koma, modern, recent, old, oldest, cartoon, graphic, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured, long body, lowres, bad anatomy, bad hands, missing fingers, extra fingers, 6 fingers, 4 fingers, bad feet, 6 toes, 4 toes, extra digits, extra toe, missing toe, fewer digits, cropped, very displeasing, (worst quality, bad quality:1.2), sketch, jpeg artifacts, signature, watermark, username, (censored, bar_censor, mosaic_censor:1.2), simple background, conjoined, bad ai-generated, body hair, embedding:NEGATIVE_HANDS, embedding:lazyneg,'
 
 export const defaultPrompts: PersistedPromptState = {
-  theme: 'anime portrait concept',
+  selectedThemeId: '',
   rawPrompt: 'masterpiece, dynamic pose, anime illustration, dramatic lighting, detailed character art',
   negativePrompt: defaultNegative,
 }
@@ -20,7 +20,7 @@ export function loadStoredPrompts(): PersistedPromptState {
     if (!raw) return defaultPrompts
     const parsed = JSON.parse(raw) as Partial<PersistedPromptState>
     return {
-      theme: parsed.theme ?? defaultPrompts.theme,
+      selectedThemeId: parsed.selectedThemeId ?? defaultPrompts.selectedThemeId,
       rawPrompt: parsed.rawPrompt ?? defaultPrompts.rawPrompt,
       negativePrompt: parsed.negativePrompt ?? defaultPrompts.negativePrompt,
     }

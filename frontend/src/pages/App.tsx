@@ -3,6 +3,7 @@ import { DraftCard } from '../components/DraftCard'
 import { CharacterCard } from '../components/CharacterCard'
 import { DraftDetailsModal } from '../components/DraftDetailsModal'
 import { API_BASE, API_HEADERS } from '../lib/api'
+import { applyThemePrompt, buildThemeId, defaultThemes, loadThemes, saveThemes, stripThemePrompt, type PromptTheme } from '../lib/themes'
 import type { ActiveView, Draft, SavedCharacter } from '../lib/types'
 import { defaultNegative, loadStoredPrompts } from '../lib/utils'
 
@@ -11,7 +12,8 @@ export function App() {
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [favorites, setFavorites] = useState<Draft[]>([])
   const [characters, setCharacters] = useState<SavedCharacter[]>([])
-  const [theme, setTheme] = useState(stored.theme)
+  const [themes, setThemes] = useState<PromptTheme[]>(() => loadThemes())
+  const [selectedThemeId, setSelectedThemeId] = useState(stored.selectedThemeId)
   const [rawPrompt, setRawPrompt] = useState(stored.rawPrompt)
   const [negativePrompt, setNegativePrompt] = useState(stored.negativePrompt)
   const [manualCharacterName, setManualCharacterName] = useState('')
@@ -25,11 +27,16 @@ export function App() {
   const [refreshing, setRefreshing] = useState(false)
 
   const backendOrigin = useMemo(() => API_BASE.replace(/\/api$/, ''), [])
+  const selectedTheme = themes.find((theme) => theme.id === selectedThemeId) || null
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    window.localStorage.setItem('comfy-social-studio:last-prompts', JSON.stringify({ theme, rawPrompt, negativePrompt }))
-  }, [theme, rawPrompt, negativePrompt])
+    window.localStorage.setItem('comfy-social-studio:last-prompts', JSON.stringify({ selectedThemeId, rawPrompt, negativePrompt }))
+  }, [selectedThemeId, rawPrompt, negativePrompt])
+
+  useEffect(() => {
+    saveThemes(themes)
+  }, [themes])
 
   async function loadCharacters() {
     const res = await fetch(`${API_BASE}/characters`, { headers: API_HEADERS })
@@ -63,6 +70,33 @@ export function App() {
     loadDrafts()
   }, [])
 
+  function handleThemeChange(nextThemeId: string) {
+    const previousThemePrompt = selectedTheme?.prompt || null
+    const nextTheme = themes.find((theme) => theme.id === nextThemeId) || null
+    const nextPrompt = applyThemePrompt(rawPrompt, nextTheme?.prompt || null, previousThemePrompt)
+    setSelectedThemeId(nextThemeId)
+    setRawPrompt(nextPrompt)
+  }
+
+  function importTheme() {
+    const label = window.prompt('Theme name')?.trim()
+    if (!label) return
+    const prompt = window.prompt('Theme prompt')?.trim()
+    if (!prompt) return
+    const theme: PromptTheme = { id: buildThemeId(label), label, prompt }
+    setThemes((current) => [...current.filter((item) => item.id !== theme.id), theme])
+  }
+
+  function deleteTheme() {
+    if (!selectedThemeId) return
+    const themeToDelete = themes.find((theme) => theme.id === selectedThemeId)
+    if (!themeToDelete) return
+    if (!window.confirm(`Delete theme "${themeToDelete.label}"?`)) return
+    setRawPrompt(stripThemePrompt(rawPrompt, themeToDelete.prompt))
+    setSelectedThemeId('')
+    setThemes((current) => current.filter((theme) => theme.id !== themeToDelete.id))
+  }
+
   async function createDraft() {
     try {
       setBusy(true)
@@ -71,7 +105,7 @@ export function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...API_HEADERS },
         body: JSON.stringify({
-          theme,
+          theme: selectedTheme?.label || 'custom',
           raw_prompt: rawPrompt.trim() || null,
           negative_prompt: negativePrompt.trim() || null,
           tone: 'aesthetic',
@@ -182,7 +216,6 @@ export function App() {
   function applyCharacter(character: SavedCharacter) {
     setRawPrompt(character.positive_prompt || '')
     setNegativePrompt(character.negative_prompt || defaultNegative)
-    setTheme(character.name)
     setActiveView('gallery')
   }
 
@@ -278,12 +311,24 @@ export function App() {
             <div className="mb-5 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold">Create draft</h2>
-                <p className="text-xs text-slate-400">Last prompt is saved locally and restored after refresh.</p>
+                <p className="text-xs text-slate-400">Select a theme to append its enhancement tags into the prompt.</p>
               </div>
               <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-300">{busy ? 'Working…' : 'Ready'}</span>
             </div>
             <div className="space-y-4">
-              <label className="block text-sm text-slate-300"><span className="mb-2 block font-medium">Theme</span><input value={theme} onChange={(e) => setTheme(e.target.value)} className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-indigo-400" /></label>
+              <div className="grid gap-3">
+                <label className="block text-sm text-slate-300">
+                  <span className="mb-2 block font-medium">Theme</span>
+                  <select value={selectedThemeId} onChange={(e) => handleThemeChange(e.target.value)} className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-indigo-400">
+                    <option value="">Select Theme</option>
+                    {themes.map((theme) => <option key={theme.id} value={theme.id}>{theme.label}</option>)}
+                  </select>
+                </label>
+                <div className="flex gap-2">
+                  <button onClick={importTheme} type="button" className="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20">Import theme</button>
+                  <button onClick={deleteTheme} type="button" disabled={!selectedThemeId} className="rounded-2xl border border-red-900 bg-red-950/40 px-3 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Delete theme</button>
+                </div>
+              </div>
               <label className="block text-sm text-slate-300"><span className="mb-2 block font-medium">Positive prompt</span><textarea value={rawPrompt} onChange={(e) => setRawPrompt(e.target.value)} rows={7} className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-indigo-400" /></label>
               <label className="block text-sm text-slate-300"><span className="mb-2 block font-medium">Negative prompt</span><textarea value={negativePrompt} onChange={(e) => setNegativePrompt(e.target.value)} rows={8} className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-indigo-400" /></label>
               <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 text-sm text-slate-400">Resolution stays fixed from the workflow JSON for now.</div>
