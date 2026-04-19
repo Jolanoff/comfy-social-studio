@@ -139,6 +139,7 @@ def delete_all_drafts(db: Session = Depends(get_db)):
 
 def serialize_draft(draft: PostDraft):
     asset = draft.asset
+    prompt = asset.prompt if asset else None
     image_url = None
     if asset and asset.file_path:
         marker = "/data/assets/"
@@ -161,10 +162,17 @@ def serialize_draft(draft: PostDraft):
         "hashtags": draft.hashtags,
         "tone": draft.tone,
         "status": draft.status.value,
+        "requires_review": draft.requires_review,
+        "is_favorite": draft.is_favorite,
         "target_platforms": json.loads(draft.target_platforms),
         "scheduled_for": draft.scheduled_for.isoformat() if draft.scheduled_for else None,
+        "created_at": draft.created_at.isoformat() if draft.created_at else None,
+        "updated_at": draft.updated_at.isoformat() if draft.updated_at else None,
         "image_url": image_url,
         "asset_id": asset.id if asset else None,
+        "raw_prompt": prompt.raw_prompt if prompt else None,
+        "enhanced_prompt": prompt.enhanced_prompt if prompt else None,
+        "negative_prompt": metadata.get("negative_prompt"),
         "generation_mode": metadata.get("mode"),
         "generation_reason": metadata.get("reason"),
         "downloaded_to": metadata.get("comfy", {}).get("downloaded_to") or metadata.get("downloaded_to"),

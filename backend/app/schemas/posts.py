@@ -37,3 +37,5 @@ class ReviewUpdate(BaseModel):
     scheduled_for: datetime | None = None
     target_platforms: list[str] | None = None
     status: str | None = None
+    requires_review: bool | None = None
+    is_favorite: bool | None = None

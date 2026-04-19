@@ -56,6 +56,7 @@ class PostDraft(Base):
     tone: Mapped[str] = mapped_column(String(50), default="aesthetic")
     status: Mapped[PostStatus] = mapped_column(SqlEnum(PostStatus), default=PostStatus.draft)
     requires_review: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
     scheduled_for: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     target_platforms: Mapped[str] = mapped_column(Text, default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

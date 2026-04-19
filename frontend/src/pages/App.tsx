@@ -13,29 +13,101 @@ type Draft = {
   image_url?: string | null
   generation_mode?: string | null
   generation_reason?: string | null
+  raw_prompt?: string | null
+  enhanced_prompt?: string | null
+  negative_prompt?: string | null
+  is_favorite?: boolean
+  requires_review?: boolean
+  created_at?: string
 }
+
+type PersistedPromptState = {
+  theme: string
+  rawPrompt: string
+  negativePrompt: string
+}
+
+const STORAGE_KEY = 'comfy-social-studio:last-prompts'
 
 const defaultNegative = 'cleavage, cleavage cutout, (particles, adversarial_noise:1.2), multiple views, multiple angle, split view, grid view, two shot, outside border, picture frame, framed, border, letterboxed, pillarboxed, 2koma, modern, recent, old, oldest, cartoon, graphic, text, painting, crayon, graphite, abstract, glitch, deformed, mutated, ugly, disfigured, long body, lowres, bad anatomy, bad hands, missing fingers, extra fingers, 6 fingers, 4 fingers, bad feet, 6 toes, 4 toes, extra digits, extra toe, missing toe, fewer digits, cropped, very displeasing, (worst quality, bad quality:1.2), sketch, jpeg artifacts, signature, watermark, username, (censored, bar_censor, mosaic_censor:1.2), simple background, conjoined, bad ai-generated, body hair, embedding:NEGATIVE_HANDS, embedding:lazyneg,'
 
+const defaultPrompts: PersistedPromptState = {
+  theme: 'anime portrait concept',
+  rawPrompt: 'masterpiece, dynamic pose, anime illustration, dramatic lighting, detailed character art',
+  negativePrompt: defaultNegative,
+}
+
+function loadStoredPrompts(): PersistedPromptState {
+  if (typeof window === 'undefined') {
+    return defaultPrompts
+  }
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return defaultPrompts
+    const parsed = JSON.parse(raw) as Partial<PersistedPromptState>
+    return {
+      theme: parsed.theme ?? defaultPrompts.theme,
+      rawPrompt: parsed.rawPrompt ?? defaultPrompts.rawPrompt,
+      negativePrompt: parsed.negativePrompt ?? defaultPrompts.negativePrompt,
+    }
+  } catch {
+    return defaultPrompts
+  }
+}
+
+function truncateText(value: string | null | undefined, limit: number) {
+  const safe = (value || '').trim()
+  if (!safe) return '—'
+  return safe.length > limit ? `${safe.slice(0, limit).trim()}…` : safe
+}
+
+function formatTimestamp(value?: string | null) {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleString()
+}
+
 export function App() {
+  const stored = useMemo(() => loadStoredPrompts(), [])
   const [drafts, setDrafts] = useState<Draft[]>([])
-  const [theme, setTheme] = useState('anime portrait concept')
-  const [rawPrompt, setRawPrompt] = useState('masterpiece, dynamic pose, anime illustration, dramatic lighting, detailed character art')
-  const [negativePrompt, setNegativePrompt] = useState(defaultNegative)
+  const [theme, setTheme] = useState(stored.theme)
+  const [rawPrompt, setRawPrompt] = useState(stored.rawPrompt)
+  const [negativePrompt, setNegativePrompt] = useState(stored.negativePrompt)
+  const [selectedDraft, setSelectedDraft] = useState<Draft | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
 
   const backendOrigin = useMemo(() => API_BASE.replace(/\/api$/, ''), [])
 
-  async function loadDrafts() {
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const payload: PersistedPromptState = { theme, rawPrompt, negativePrompt }
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+  }, [theme, rawPrompt, negativePrompt])
+
+  async function loadDrafts(opts?: { silent?: boolean }) {
     try {
       setError(null)
+      if (opts?.silent) {
+        setRefreshing(true)
+      }
       const res = await fetch(`${API_BASE}/drafts`, { headers: API_HEADERS })
       if (!res.ok) throw new Error(`Backend returned ${res.status}`)
       const data = await res.json()
       setDrafts(data)
+      if (selectedDraft) {
+        const nextSelected = data.find((draft: Draft) => draft.id === selectedDraft.id) || null
+        setSelectedDraft(nextSelected)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch drafts')
+    } finally {
+      if (opts?.silent) {
+        setRefreshing(false)
+      }
     }
   }
 
@@ -79,6 +151,43 @@ export function App() {
     }
   }
 
+  async function patchDraft(id: number, payload: Record<string, unknown>) {
+    const res = await fetch(`${API_BASE}/drafts/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...API_HEADERS },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      throw new Error(`Update failed with ${res.status}`)
+    }
+  }
+
+  async function approveDraft(id: number) {
+    try {
+      setBusy(true)
+      setError(null)
+      await patchDraft(id, { status: 'generated', requires_review: false })
+      await loadDrafts({ silent: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to approve draft')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toggleFavorite(draft: Draft) {
+    try {
+      setBusy(true)
+      setError(null)
+      await patchDraft(draft.id, { is_favorite: !draft.is_favorite })
+      await loadDrafts({ silent: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update favorite')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function deleteDraft(id: number) {
     if (!window.confirm(`Delete draft #${id}? This also removes its stored asset files.`)) {
       return
@@ -89,7 +198,10 @@ export function App() {
       setError(null)
       const res = await fetch(`${API_BASE}/drafts/${id}`, { method: 'DELETE', headers: API_HEADERS })
       if (!res.ok) throw new Error(`Delete failed with ${res.status}`)
-      await loadDrafts()
+      if (selectedDraft?.id === id) {
+        setSelectedDraft(null)
+      }
+      await loadDrafts({ silent: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete draft')
     } finally {
@@ -107,7 +219,8 @@ export function App() {
       setError(null)
       const res = await fetch(`${API_BASE}/drafts`, { method: 'DELETE', headers: API_HEADERS })
       if (!res.ok) throw new Error(`Delete all failed with ${res.status}`)
-      await loadDrafts()
+      setSelectedDraft(null)
+      await loadDrafts({ silent: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete all drafts')
     } finally {
@@ -122,9 +235,18 @@ export function App() {
   return (
     <main className="min-h-screen bg-slate-950 bg-[radial-gradient(circle_at_top,_rgba(99,102,241,0.20),_transparent_35%),radial-gradient(circle_at_right,_rgba(236,72,153,0.14),_transparent_30%)] text-slate-100">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 lg:px-6 lg:py-8">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">Comfy Social Studio</h1>
-          <p className="text-sm text-slate-400">Advanced ComfyUI workflow, remote-safe generation, and fast review.</p>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-3xl font-bold tracking-tight">Comfy Social Studio</h1>
+            <p className="text-sm text-slate-400">Advanced ComfyUI workflow, remote-safe generation, and fast review.</p>
+          </div>
+          <button
+            onClick={() => loadDrafts({ silent: true })}
+            disabled={busy || refreshing}
+            className="inline-flex items-center justify-center rounded-2xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {refreshing ? 'Refreshing…' : 'Refresh gallery'}
+          </button>
         </div>
 
         {error && (
@@ -135,10 +257,10 @@ export function App() {
 
         <div className="grid gap-6 lg:grid-cols-[420px_minmax(0,1fr)]">
           <section className="rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 backdrop-blur lg:sticky lg:top-4 lg:h-fit">
-            <div className="mb-5 flex items-center justify-between">
+            <div className="mb-5 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold">Create draft</h2>
-                <p className="text-xs text-slate-400">Only prompt and size are exposed. Workflow defaults stay in ComfyUI JSON.</p>
+                <p className="text-xs text-slate-400">Last prompt is saved locally and restored after refresh.</p>
               </div>
               <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-300">{busy ? 'Working…' : 'Ready'}</span>
             </div>
@@ -202,62 +324,193 @@ export function App() {
                 No drafts yet. Generate one and it’ll appear here automatically.
               </div>
             ) : (
-              drafts.map((draft) => {
-                const imageSrc = draft.image_url ? `${backendOrigin}${draft.image_url}` : null
-                return (
-                  <article key={draft.id} className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/80 shadow-2xl shadow-black/20 backdrop-blur">
-                    <div className="border-b border-slate-800 px-5 py-4">
-                      <div className="mb-3 flex items-start justify-between gap-4">
-                        <div>
-                          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">Draft #{draft.id}</div>
-                          <h3 className="text-xl font-semibold text-slate-100">{draft.title}</h3>
-                        </div>
-                        <button
-                          onClick={() => deleteDraft(draft.id)}
-                          disabled={busy}
-                          className="rounded-2xl border border-red-900 bg-red-950/40 px-3 py-2 text-sm font-medium text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          Delete
-                        </button>
-                      </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {drafts.map((draft) => {
+                  const imageSrc = draft.image_url ? `${backendOrigin}${draft.image_url}` : null
+                  const favorited = Boolean(draft.is_favorite)
+                  return (
+                    <article
+                      key={draft.id}
+                      className="group relative overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/80 shadow-2xl shadow-black/20 backdrop-blur"
+                    >
+                      <div className="relative aspect-[4/5] overflow-hidden bg-slate-950">
+                        {imageSrc && !imageSrc.endsWith('mock-image.txt') ? (
+                          <img src={imageSrc} alt={draft.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]" />
+                        ) : (
+                          <div className="flex h-full items-center justify-center px-4 text-center text-sm text-slate-400">
+                            {draft.generation_mode === 'mock-fallback'
+                              ? `Generation fell back to placeholder${draft.generation_reason ? `: ${draft.generation_reason}` : '.'}`
+                              : 'No image preview available yet.'}
+                          </div>
+                        )}
 
-                      <div className="mb-4 flex flex-wrap gap-2">
-                        <span className="rounded-full border border-indigo-400/40 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-200">
-                          {draft.status}
-                        </span>
-                        {draft.target_platforms.map((platform) => (
-                          <span key={platform} className="rounded-full border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-1 text-xs font-medium text-fuchsia-200">
-                            {platform}
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent opacity-70" />
+
+                        <div className="absolute left-3 top-3 flex flex-wrap gap-2">
+                          <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-medium text-indigo-100">
+                            #{draft.id}
                           </span>
-                        ))}
+                          <span className="rounded-full border border-slate-600 bg-slate-900/70 px-2.5 py-1 text-[11px] font-medium text-slate-200">
+                            {draft.status}
+                          </span>
+                          {favorited && (
+                            <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-200">
+                              ★ Favorite
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="absolute inset-x-3 bottom-3 flex translate-y-2 flex-wrap gap-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100">
+                          <button
+                            onClick={() => approveDraft(draft.id)}
+                            disabled={busy}
+                            className="pointer-events-auto rounded-xl bg-emerald-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => deleteDraft(draft.id)}
+                            disabled={busy}
+                            className="pointer-events-auto rounded-xl bg-red-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-red-900/30 transition hover:bg-red-400 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Delete
+                          </button>
+                          <button
+                            onClick={() => setSelectedDraft(draft)}
+                            className="pointer-events-auto rounded-xl bg-slate-100/90 px-3 py-2 text-xs font-semibold text-slate-900 shadow-lg transition hover:bg-white"
+                          >
+                            View details
+                          </button>
+                        </div>
                       </div>
 
-                      <p className="mb-3 whitespace-pre-wrap text-sm leading-6 text-slate-200">{draft.caption}</p>
-                      <p className="text-sm text-slate-400">{draft.hashtags}</p>
-                    </div>
+                      <div className="space-y-3 px-4 py-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="truncate text-sm font-semibold text-slate-100">{draft.title}</h3>
+                            <p className="mt-1 text-xs text-slate-400">{formatTimestamp(draft.created_at) || 'Recently generated'}</p>
+                          </div>
+                          <button
+                            onClick={() => toggleFavorite(draft)}
+                            disabled={busy}
+                            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                              favorited
+                                ? 'border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
+                                : 'border-slate-700 bg-slate-950/80 text-slate-300 hover:border-slate-500 hover:bg-slate-900'
+                            }`}
+                          >
+                            {favorited ? 'Unfavorite' : 'Favorite'}
+                          </button>
+                        </div>
 
-                    {imageSrc && !imageSrc.endsWith('mock-image.txt') ? (
-                      <div className="px-5 py-5">
-                        <img
-                          src={imageSrc}
-                          alt={draft.title}
-                          className="block max-h-[820px] w-full rounded-2xl bg-slate-950 object-contain"
-                        />
+                        <div className="space-y-2 text-xs text-slate-300">
+                          <div>
+                            <div className="mb-1 font-medium text-slate-400">Positive</div>
+                            <p className="line-clamp-3 leading-5">{truncateText(draft.enhanced_prompt || draft.raw_prompt || draft.caption, 140)}</p>
+                          </div>
+                          <div>
+                            <div className="mb-1 font-medium text-slate-400">Negative</div>
+                            <p className="line-clamp-2 leading-5 text-slate-400">{truncateText(draft.negative_prompt, 120)}</p>
+                          </div>
+                        </div>
                       </div>
-                    ) : (
-                      <div className="px-5 py-5 text-sm text-slate-400">
-                        {draft.generation_mode === 'mock-fallback'
-                          ? `Generation fell back to placeholder${draft.generation_reason ? `: ${draft.generation_reason}` : '.'}`
-                          : 'No image preview available yet.'}
-                      </div>
-                    )}
-                  </article>
-                )
-              })
+                    </article>
+                  )
+                })}
+              </div>
             )}
           </section>
         </div>
       </div>
+
+      {selectedDraft && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
+          <div className="relative max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-2xl shadow-black/40">
+            <button
+              onClick={() => setSelectedDraft(null)}
+              className="absolute right-4 top-4 z-10 rounded-full border border-slate-700 bg-slate-950/80 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-900"
+            >
+              Close
+            </button>
+
+            <div className="grid max-h-[90vh] overflow-y-auto lg:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)]">
+              <div className="bg-slate-950 p-4 lg:p-6">
+                {selectedDraft.image_url ? (
+                  <img
+                    src={`${backendOrigin}${selectedDraft.image_url}`}
+                    alt={selectedDraft.title}
+                    className="max-h-[78vh] w-full rounded-2xl object-contain"
+                  />
+                ) : (
+                  <div className="flex h-full min-h-[320px] items-center justify-center rounded-2xl border border-slate-800 text-sm text-slate-400">
+                    No image available.
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-5 p-5 lg:p-6">
+                <div>
+                  <div className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">Draft #{selectedDraft.id}</div>
+                  <h3 className="text-xl font-semibold text-slate-100">{selectedDraft.title}</h3>
+                  <p className="mt-2 text-sm text-slate-400">{formatTimestamp(selectedDraft.created_at) || 'Recently generated'}</p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <span className="rounded-full border border-indigo-400/40 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-200">
+                    {selectedDraft.status}
+                  </span>
+                  {selectedDraft.target_platforms.map((platform) => (
+                    <span key={platform} className="rounded-full border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-1 text-xs font-medium text-fuchsia-200">
+                      {platform}
+                    </span>
+                  ))}
+                  {selectedDraft.is_favorite && (
+                    <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-200">
+                      Favorite
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button
+                    onClick={() => approveDraft(selectedDraft.id)}
+                    disabled={busy}
+                    className="rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    onClick={() => toggleFavorite(selectedDraft)}
+                    disabled={busy}
+                    className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-200 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {selectedDraft.is_favorite ? 'Unfavorite' : 'Favorite'}
+                  </button>
+                  <button
+                    onClick={() => deleteDraft(selectedDraft.id)}
+                    disabled={busy}
+                    className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2"
+                  >
+                    Delete
+                  </button>
+                </div>
+
+                <div className="space-y-4 text-sm">
+                  <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+                    <div className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Positive prompt</div>
+                    <p className="whitespace-pre-wrap leading-6 text-slate-200">{selectedDraft.enhanced_prompt || selectedDraft.raw_prompt || '—'}</p>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+                    <div className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Negative prompt</div>
+                    <p className="whitespace-pre-wrap leading-6 text-slate-300">{selectedDraft.negative_prompt || '—'}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }
