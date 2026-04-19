@@ -4,6 +4,17 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+class SavedCharacterCreate(BaseModel):
+    draft_id: int
+    name: str = Field(..., min_length=1, max_length=255)
+    notes: str | None = None
+
+
+class SavedCharacterUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    notes: str | None = None
+
+
 class GenerateRequest(BaseModel):
     theme: str = Field(..., min_length=2)
     raw_prompt: str | None = None
