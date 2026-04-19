@@ -1,7 +1,9 @@
 import json
+import shutil
+import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, File, Form, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.security import require_api_key
@@ -146,11 +148,42 @@ def update_saved_character(character_id: int, update: SavedCharacterUpdate, db: 
     return serialize_saved_character(character)
 
 
+@router.post("/characters/{character_id}/preview")
+async def upload_saved_character_preview(
+    character_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    character = db.query(SavedCharacter).filter(SavedCharacter.id == character_id).first()
+    if not character:
+        raise HTTPException(status_code=404, detail="Saved character not found")
+
+    suffix = Path(file.filename or "upload.png").suffix or ".png"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp_path = Path(tmp.name)
+
+    try:
+        saved_path = asset_store.save_uploaded_file(tmp_path, asset_name=f"character-{character.id}")
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    character.preview_image_path = saved_path
+    db.commit()
+    db.refresh(character)
+    return serialize_saved_character(character)
+
+
 @router.delete("/characters/{character_id}")
 def delete_saved_character(character_id: int, db: Session = Depends(get_db)):
     character = db.query(SavedCharacter).filter(SavedCharacter.id == character_id).first()
     if not character:
         raise HTTPException(status_code=404, detail="Saved character not found")
+
+    if character.preview_image_path:
+        preview_path = Path(character.preview_image_path)
+        if preview_path.exists():
+            shutil.rmtree(preview_path.parent, ignore_errors=True)
 
     db.delete(character)
     db.commit()
@@ -230,13 +263,16 @@ def serialize_saved_character(character: SavedCharacter):
     asset = None
     if character.preview_asset_id:
         asset = character.preview_asset
+    preview_image_url = _asset_image_url(asset)
+    if not preview_image_url and character.preview_image_path:
+        preview_image_url = _asset_image_url(GeneratedAsset(file_path=character.preview_image_path))
     return {
         "id": character.id,
         "name": character.name,
         "positive_prompt": character.positive_prompt,
         "negative_prompt": character.negative_prompt,
         "notes": character.notes,
-        "preview_image_url": _asset_image_url(asset),
+        "preview_image_url": preview_image_url,
         "created_at": character.created_at.isoformat() if character.created_at else None,
         "updated_at": character.updated_at.isoformat() if character.updated_at else None,
     }

@@ -23,6 +23,7 @@ with engine.begin() as connection:
                 name VARCHAR(255) NOT NULL,
                 prompt_id INTEGER,
                 preview_asset_id INTEGER,
+                preview_image_path VARCHAR(500),
                 positive_prompt TEXT NOT NULL,
                 negative_prompt TEXT,
                 notes TEXT,
@@ -32,6 +33,10 @@ with engine.begin() as connection:
                 FOREIGN KEY(preview_asset_id) REFERENCES generated_assets (id)
             )
         """))
+    else:
+        saved_character_columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(saved_characters)").fetchall()}
+        if "preview_image_path" not in saved_character_columns:
+            connection.execute(text("ALTER TABLE saved_characters ADD COLUMN preview_image_path VARCHAR(500)"))
 
 app = FastAPI(title="Comfy Social Studio API")
 

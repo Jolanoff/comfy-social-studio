@@ -75,6 +75,7 @@ class SavedCharacter(Base):
     name: Mapped[str] = mapped_column(String(255), index=True)
     prompt_id: Mapped[int | None] = mapped_column(ForeignKey("prompts.id"), nullable=True)
     preview_asset_id: Mapped[int | None] = mapped_column(ForeignKey("generated_assets.id"), nullable=True)
+    preview_image_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     positive_prompt: Mapped[str] = mapped_column(Text)
     negative_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
