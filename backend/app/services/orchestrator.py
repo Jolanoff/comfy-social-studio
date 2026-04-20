@@ -94,6 +94,7 @@ class GenerationOrchestrator:
             hashtags=caption_package.hashtags,
             tone=request.tone,
             status=PostStatus.scheduled if request.scheduled_for else PostStatus.draft,
+            requires_review=True,
             scheduled_for=request.scheduled_for,
             target_platforms=json.dumps(request.target_platforms),
         )
@@ -112,7 +113,7 @@ class GenerationOrchestrator:
                 PlatformDelivery(
                     draft_id=draft.id,
                     platform=platform,
-                    status="draft",
+                    status="scheduled" if request.scheduled_for else "draft",
                     scheduled_for=request.scheduled_for,
                     payload_json=publisher.serialize(payload),
                 )

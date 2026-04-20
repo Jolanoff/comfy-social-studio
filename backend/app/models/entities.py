@@ -9,9 +9,11 @@ from app.db.session import Base
 
 class PostStatus(str, Enum):
     draft = "draft"
+    approved = "approved"
     scheduled = "scheduled"
     queued = "queued"
     generated = "generated"
+    published = "published"
     failed = "failed"
 
 
@@ -101,3 +103,18 @@ class PlatformDelivery(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     draft: Mapped[PostDraft] = relationship(back_populates="deliveries")
+
+
+class PlatformConnection(Base):
+    __tablename__ = "platform_connections"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    platform: Mapped[str] = mapped_column(String(50), unique=True, index=True)
+    account_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    account_handle: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    access_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    refresh_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    metadata_json: Mapped[str] = mapped_column(Text, default="{}")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

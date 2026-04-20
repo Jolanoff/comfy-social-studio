@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Protocol
+
+
+@dataclass
+class ConnectionStatus:
+    platform: str
+    connected: bool
+    account_label: str | None = None
+    account_handle: str | None = None
+    last_synced_at: str | None = None
+    message: str | None = None
+
+
+@dataclass
+class PublishContent:
+    title: str
+    caption: str
+    hashtags: str
+    media_path: str
+    scheduled_for: datetime | None = None
+
+
+@dataclass
+class PublishResult:
+    external_id: str
+    published_at: str
+    status: str
+    permalink: str | None = None
+    details: dict | None = None
+
+
+class PlatformConnector(Protocol):
+    platform_name: str
+    display_name: str
+
+    def status(self) -> ConnectionStatus: ...
+    def connect(self) -> ConnectionStatus: ...
+    def disconnect(self) -> ConnectionStatus: ...
+    def build_payload(self, content: PublishContent) -> dict: ...
+    def publish(self, content: PublishContent) -> PublishResult: ...
+
+
+class BaseConnector:
+    platform_name = "generic"
+    display_name = "Generic"
+
+    def __init__(self, token: str | None = None):
+        self.token = token
+
+    def status(self) -> ConnectionStatus:
+        return ConnectionStatus(platform=self.platform_name, connected=bool(self.token))
+
+    def connect(self) -> ConnectionStatus:
+        return ConnectionStatus(
+            platform=self.platform_name,
+            connected=True,
+            account_label=f"{self.display_name} Creator",
+            account_handle=f"@{self.platform_name}_studio",
+            last_synced_at=datetime.utcnow().isoformat(),
+            message=f"{self.display_name} connector linked in demo mode.",
+        )
+
+    def disconnect(self) -> ConnectionStatus:
+        return ConnectionStatus(platform=self.platform_name, connected=False, message=f"{self.display_name} disconnected")
+
+    def build_payload(self, content: PublishContent) -> dict:
+        return {
+            "platform": self.platform_name,
+            "title": content.title,
+            "caption": content.caption,
+            "hashtags": content.hashtags,
+            "media_path": content.media_path,
+            "scheduled_for": content.scheduled_for.isoformat() if content.scheduled_for else None,
+        }
+
+    def publish(self, content: PublishContent) -> PublishResult:
+        payload = self.build_payload(content)
+        media_name = Path(content.media_path).name
+        external_id = f"{self.platform_name}-{int(datetime.utcnow().timestamp())}"
+        return PublishResult(
+            external_id=external_id,
+            published_at=datetime.utcnow().isoformat(),
+            status="published",
+            permalink=f"https://example.com/{self.platform_name}/{external_id}",
+            details={"payload": payload, "media_name": media_name, "mode": "demo"},
+        )
+
+
+class InstagramConnector(BaseConnector):
+    platform_name = "instagram"
+    display_name = "Instagram"
+
+    def status(self) -> ConnectionStatus:
+        connected = bool(self.token)
+        return ConnectionStatus(
+            platform=self.platform_name,
+            connected=connected,
+            account_label="Comfy Social Studio",
+            account_handle="@comfy.social",
+            last_synced_at=datetime.utcnow().isoformat() if connected else None,
+            message="Ready for scheduled publishing" if connected else "Connect Instagram to enable publishing",
+        )
+
+    def build_payload(self, content: PublishContent) -> dict:
+        return {
+            **super().build_payload(content),
+            "caption_text": "\n\n".join(part for part in [content.caption.strip(), content.hashtags.strip()] if part.strip()),
+            "media_type": "image",
+        }
+
+
+class XConnector(BaseConnector):
+    platform_name = "x"
+    display_name = "X"
+
+
+class TikTokConnector(BaseConnector):
+    platform_name = "tiktok"
+    display_name = "TikTok"
+
+
+CONNECTOR_REGISTRY: dict[str, type[BaseConnector]] = {
+    "instagram": InstagramConnector,
+    "x": XConnector,
+    "tiktok": TikTokConnector,
+}
+
+
+def serialize_connection_status(status: ConnectionStatus) -> dict:
+    return asdict(status)
+
+
+def serialize_publish_result(result: PublishResult) -> str:
+    return json.dumps(asdict(result))

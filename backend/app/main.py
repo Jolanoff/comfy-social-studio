@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.api.routes import health_router, router
+from app.services.scheduler.service import draft_scheduler
 from app.core.config import settings
 from app.db.session import Base, engine
 
@@ -38,6 +39,26 @@ with engine.begin() as connection:
         if "preview_image_path" not in saved_character_columns:
             connection.execute(text("ALTER TABLE saved_characters ADD COLUMN preview_image_path VARCHAR(500)"))
 
+    if "platform_connections" not in existing_tables:
+        connection.execute(text("""
+            CREATE TABLE platform_connections (
+                id INTEGER PRIMARY KEY,
+                platform VARCHAR(50) NOT NULL UNIQUE,
+                account_label VARCHAR(255),
+                account_handle VARCHAR(255),
+                access_token TEXT,
+                refresh_token TEXT,
+                metadata_json TEXT DEFAULT '{}',
+                is_active BOOLEAN DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        """))
+
+    post_draft_columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(post_drafts)").fetchall()}
+    if "requires_review" not in post_draft_columns:
+        connection.execute(text("ALTER TABLE post_drafts ADD COLUMN requires_review BOOLEAN DEFAULT 1"))
+
 app = FastAPI(title="Comfy Social Studio API")
 
 app.add_middleware(
@@ -53,3 +74,5 @@ app.mount("/assets", StaticFiles(directory=str(settings.asset_dir)), name="asset
 
 app.include_router(health_router, prefix="/api")
 app.include_router(router, prefix="/api")
+
+draft_scheduler.start()

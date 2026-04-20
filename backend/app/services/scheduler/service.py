@@ -4,6 +4,8 @@ from zoneinfo import ZoneInfo
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from app.core.config import settings
+from app.db.session import SessionLocal
+from app.services.publishing.service import publishing_service
 
 
 class DraftScheduler:
@@ -16,9 +18,16 @@ class DraftScheduler:
             self.scheduler.start()
             self.started = True
 
+    def publish_due(self):
+        db = SessionLocal()
+        try:
+            publishing_service.publish_due_drafts(db)
+        finally:
+            db.close()
+
     def schedule_marker(self, draft_id: int, run_at: datetime):
         self.start()
-        self.scheduler.add_job(lambda: print(f"Draft {draft_id} due for review/post preparation"), "date", run_date=run_at, id=f"draft-{draft_id}", replace_existing=True)
+        self.scheduler.add_job(self.publish_due, "date", run_date=run_at, id=f"draft-{draft_id}", replace_existing=True)
 
 
 draft_scheduler = DraftScheduler()

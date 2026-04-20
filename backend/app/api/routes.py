@@ -3,14 +3,16 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, File, Form, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.security import require_api_key
 from app.db.session import get_db
-from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PromptRecord, SavedCharacter
-from app.schemas.posts import DraftResponse, GenerateRequest, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate
+from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PostStatus, PromptRecord, SavedCharacter
+from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse
 from app.services.orchestrator import GenerationOrchestrator
+from app.services.publishing.service import publishing_service
+from app.services.scheduler.service import draft_scheduler
 from app.services.storage.local_store import LocalAssetStore
 
 health_router = APIRouter()
@@ -48,6 +50,17 @@ def list_drafts(db: Session = Depends(get_db)):
 @router.get("/favorites")
 def list_favorites(db: Session = Depends(get_db)):
     drafts = db.query(PostDraft).filter(PostDraft.is_favorite.is_(True)).order_by(PostDraft.created_at.desc()).all()
+    return [serialize_draft(draft) for draft in drafts]
+
+
+@router.get("/schedule")
+def list_scheduled_drafts(db: Session = Depends(get_db)):
+    drafts = (
+        db.query(PostDraft)
+        .filter(PostDraft.requires_review.is_(False))
+        .order_by(PostDraft.scheduled_for.is_(None), PostDraft.scheduled_for.asc(), PostDraft.updated_at.desc())
+        .all()
+    )
     return [serialize_draft(draft) for draft in drafts]
 
 
@@ -89,9 +102,77 @@ def update_draft(draft_id: int, update: ReviewUpdate, db: Session = Depends(get_
         else:
             setattr(draft, field, value)
 
+    if draft.requires_review is False and draft.status == PostStatus.generated:
+        draft.status = PostStatus.approved
+    if draft.scheduled_for:
+        draft.status = PostStatus.scheduled
+    publishing_service.refresh_schedule(db, draft)
     db.commit()
     db.refresh(draft)
+    if draft.scheduled_for:
+        draft_scheduler.schedule_marker(draft.id, draft.scheduled_for)
     return {"ok": True, "id": draft.id}
+
+
+@router.post("/schedule", response_model=DraftResponse)
+def schedule_post(request: ScheduledPostCreate, db: Session = Depends(get_db)):
+    draft = db.query(PostDraft).filter(PostDraft.id == request.draft_id).first()
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    if draft.requires_review:
+        raise HTTPException(status_code=400, detail="Only approved images can be scheduled")
+
+    if request.title is not None:
+        draft.title = request.title
+    if request.caption is not None:
+        draft.caption = request.caption
+    if request.hashtags is not None:
+        draft.hashtags = request.hashtags
+    draft.target_platforms = json.dumps(request.target_platforms)
+    draft.scheduled_for = request.scheduled_for
+    draft.status = PostStatus.scheduled
+
+    publishing_service.refresh_schedule(db, draft)
+    db.commit()
+    db.refresh(draft)
+    draft_scheduler.schedule_marker(draft.id, request.scheduled_for)
+    return DraftResponse(
+        id=draft.id,
+        title=draft.title,
+        caption=draft.caption,
+        hashtags=draft.hashtags,
+        tone=draft.tone,
+        status=draft.status.value,
+        target_platforms=json.loads(draft.target_platforms),
+        scheduled_for=draft.scheduled_for,
+    )
+
+
+@router.get("/platforms", response_model=list[PlatformConnectionResponse])
+def list_platform_connections(db: Session = Depends(get_db)):
+    platforms = ["instagram", "x", "tiktok"]
+    return [publishing_service.connector_status(db, platform) for platform in platforms]
+
+
+@router.post("/platforms/{platform}/connect", response_model=PlatformConnectionResponse)
+def connect_platform(platform: str, db: Session = Depends(get_db)):
+    try:
+        return publishing_service.connect_platform(db, platform)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.delete("/platforms/{platform}/connect", response_model=PlatformConnectionResponse)
+def disconnect_platform(platform: str, db: Session = Depends(get_db)):
+    try:
+        return publishing_service.disconnect_platform(db, platform)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/schedule/run", response_model=ScheduleRunResponse)
+def run_due_schedule(db: Session = Depends(get_db)):
+    return {"published": publishing_service.publish_due_drafts(db)}
 
 
 @router.post("/characters")

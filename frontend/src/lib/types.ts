@@ -16,7 +16,28 @@ export type Draft = {
   is_favorite?: boolean
   requires_review?: boolean
   created_at?: string
+  updated_at?: string
 }
++
++export type PlatformConnection = {
++  platform: string
++  connected: boolean
++  account_label?: string | null
++  account_handle?: string | null
++  last_synced_at?: string | null
++  message?: string | null
++}
+ 
+ export type SavedCharacter = {
+@@
+ export type PersistedPromptState = {
+   selectedThemeId: string
+   rawPrompt: string
+   negativePrompt: string
+ }
+ 
+-export type ActiveView = 'gallery' | 'favorites' | 'characters'
++export type ActiveView = 'gallery' | 'favorites' | 'characters' | 'schedule'
 
 export type SavedCharacter = {
   id: number

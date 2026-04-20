@@ -5,9 +5,10 @@ import { DraftDetailsModal } from '../components/DraftDetailsModal'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { SaveCharacterModal } from '../components/SaveCharacterModal'
 import { ThemeModal } from '../components/ThemeModal'
+import { SchedulingDashboard } from '../components/SchedulingDashboard'
 import { API_BASE, API_HEADERS } from '../lib/api'
 import { applyThemePrompt, buildThemeId, loadThemes, saveThemes, stripThemePrompt, type PromptTheme } from '../lib/themes'
-import type { ActiveView, Draft, SavedCharacter } from '../lib/types'
+import type { ActiveView, Draft, PlatformConnection, SavedCharacter } from '../lib/types'
 import { defaultNegative, loadStoredPrompts } from '../lib/utils'
 
 type PendingDelete =
@@ -22,6 +23,7 @@ export function App() {
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [favorites, setFavorites] = useState<Draft[]>([])
   const [characters, setCharacters] = useState<SavedCharacter[]>([])
+  const [platforms, setPlatforms] = useState<PlatformConnection[]>([])
   const [themes, setThemes] = useState<PromptTheme[]>(() => loadThemes())
   const [selectedThemeId, setSelectedThemeId] = useState(stored.selectedThemeId)
   const [rawPrompt, setRawPrompt] = useState(stored.rawPrompt)
@@ -57,6 +59,12 @@ export function App() {
     setCharacters(await res.json())
   }
 
+  async function loadPlatforms() {
+    const res = await fetch(`${API_BASE}/platforms`, { headers: API_HEADERS })
+    if (!res.ok) throw new Error(`Platforms returned ${res.status}`)
+    setPlatforms(await res.json())
+  }
+
   async function loadDrafts(opts?: { silent?: boolean }) {
     try {
       setError(null)
@@ -71,7 +79,7 @@ export function App() {
       setDrafts(draftData)
       setFavorites(await favoriteRes.json())
       if (selectedDraft) setSelectedDraft(draftData.find((draft: Draft) => draft.id === selectedDraft.id) || null)
-      await loadCharacters()
+      await Promise.all([loadCharacters(), loadPlatforms()])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch drafts')
     } finally {
@@ -159,6 +167,76 @@ export function App() {
       await loadDrafts({ silent: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to approve draft')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function connectPlatform(platform: string) {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/platforms/${platform}/connect`, {
+        method: 'POST',
+        headers: API_HEADERS,
+      })
+      if (!res.ok) throw new Error(`Connect failed with ${res.status}`)
+      await loadPlatforms()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to connect platform')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function disconnectPlatform(platform: string) {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/platforms/${platform}/connect`, {
+        method: 'DELETE',
+        headers: API_HEADERS,
+      })
+      if (!res.ok) throw new Error(`Disconnect failed with ${res.status}`)
+      await loadPlatforms()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to disconnect platform')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function scheduleDraft(draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[] }) {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/schedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...API_HEADERS },
+        body: JSON.stringify({ draft_id: draftId, ...payload }),
+      })
+      if (!res.ok) throw new Error(`Scheduling failed with ${res.status}`)
+      await loadDrafts({ silent: true })
+      setActiveView('schedule')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to schedule post')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function runScheduleNow() {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/schedule/run`, {
+        method: 'POST',
+        headers: API_HEADERS,
+      })
+      if (!res.ok) throw new Error(`Publishing failed with ${res.status}`)
+      await loadDrafts({ silent: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to run scheduled publishing')
     } finally {
       setBusy(false)
     }
@@ -320,6 +398,7 @@ export function App() {
     }
   }
 
+  const approvedDrafts = drafts.filter((draft) => draft.requires_review === false)
   const visibleDrafts = activeView === 'favorites' ? favorites : drafts
 
   return (
@@ -334,6 +413,7 @@ export function App() {
             <button onClick={() => setActiveView('gallery')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'gallery' ? 'bg-indigo-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Gallery ({drafts.length})</button>
             <button onClick={() => setActiveView('favorites')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'favorites' ? 'bg-amber-500 text-slate-950' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Favorites ({favorites.length})</button>
             <button onClick={() => setActiveView('characters')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'characters' ? 'bg-sky-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Saved characters ({characters.length})</button>
+            <button onClick={() => setActiveView('schedule')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'schedule' ? 'bg-fuchsia-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Schedule ({approvedDrafts.length})</button>
             <button onClick={() => loadDrafts({ silent: true })} disabled={busy || refreshing} className="inline-flex items-center justify-center rounded-2xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50">{refreshing ? 'Refreshing…' : 'Refresh'}</button>
           </div>
         </div>
@@ -390,7 +470,18 @@ export function App() {
               </div>
             )}
 
-            {activeView === 'characters' ? (
+            {activeView === 'schedule' ? (
+              <SchedulingDashboard
+                approvedDrafts={approvedDrafts}
+                backendOrigin={backendOrigin}
+                platforms={platforms}
+                onConnectPlatform={connectPlatform}
+                onDisconnectPlatform={disconnectPlatform}
+                onSchedule={scheduleDraft}
+                onRunNow={runScheduleNow}
+                busy={busy}
+              />
+            ) : activeView === 'characters' ? (
               characters.length === 0 ? <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">No saved characters yet. Save one from a draft you like or create one manually above.</div> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{characters.map((character) => <CharacterCard key={character.id} character={character} backendOrigin={backendOrigin} onUse={applyCharacter} onDelete={requestDeleteCharacter} onUploadImage={uploadCharacterImage} />)}</div>
             ) : visibleDrafts.length === 0 ? (
               <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">{activeView === 'favorites' ? 'No favorites yet. Mark an image as favorite and it will show up here.' : 'No drafts yet. Generate one and it’ll appear here automatically.'}</div>
