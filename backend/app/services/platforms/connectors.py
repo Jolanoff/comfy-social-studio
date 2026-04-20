@@ -6,6 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
+from app.core.config import settings
+
 
 @dataclass
 class ConnectionStatus:
@@ -97,12 +99,19 @@ class InstagramConnector(BaseConnector):
     display_name = "Instagram"
 
     def status(self) -> ConnectionStatus:
+        configured = bool(settings.instagram_client_id and settings.instagram_client_secret)
         connected = bool(self.token)
+        if not configured:
+            return ConnectionStatus(
+                platform=self.platform_name,
+                connected=False,
+                message="Instagram OAuth is not configured on the backend",
+            )
         return ConnectionStatus(
             platform=self.platform_name,
             connected=connected,
-            account_label="Comfy Social Studio",
-            account_handle="@comfy.social",
+            account_label="Instagram Business",
+            account_handle="@connected.account" if connected else None,
             last_synced_at=datetime.utcnow().isoformat() if connected else None,
             message="Ready for scheduled publishing" if connected else "Connect Instagram to enable publishing",
         )

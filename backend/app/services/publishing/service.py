@@ -1,15 +1,37 @@
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import hmac
 import json
 from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.entities import PlatformConnection, PlatformDelivery, PostDraft, PostStatus
 from app.services.platforms.connectors import CONNECTOR_REGISTRY, PublishContent, serialize_connection_status, serialize_publish_result
+from app.services.platforms.instagram_api import InstagramOAuthError, instagram_api_client
 
 
 class PublishingService:
+    def _build_state(self) -> str:
+        timestamp = str(int(datetime.utcnow().timestamp()))
+        digest = hmac.new(settings.instagram_state_secret.encode(), timestamp.encode(), hashlib.sha256).hexdigest()
+        return f"{timestamp}.{digest}"
+
+    def _verify_state(self, state: str) -> bool:
+        try:
+            timestamp, signature = state.split('.', 1)
+        except ValueError:
+            return False
+        expected = hmac.new(settings.instagram_state_secret.encode(), timestamp.encode(), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(signature, expected)
+
+    def get_instagram_authorize_url(self) -> str:
+        state = self._build_state()
+        return instagram_api_client.build_authorize_url(state)
+
     def connector_status(self, db: Session, platform: str) -> dict:
         connection = db.query(PlatformConnection).filter(PlatformConnection.platform == platform).first()
         connector_cls = CONNECTOR_REGISTRY.get(platform)
@@ -28,6 +50,12 @@ class PublishingService:
         connector_cls = CONNECTOR_REGISTRY.get(platform)
         if connector_cls is None:
             raise ValueError(f"Unsupported platform: {platform}")
+        if platform == "instagram":
+            return {
+                "platform": "instagram",
+                "connected": False,
+                "message": self.get_instagram_authorize_url(),
+            }
         connector = connector_cls(token="demo-connected")
         status = connector.connect()
         connection = db.query(PlatformConnection).filter(PlatformConnection.platform == platform).first()
@@ -44,6 +72,42 @@ class PublishingService:
         status.last_synced_at = connection.updated_at.isoformat() if connection.updated_at else status.last_synced_at
         return serialize_connection_status(status)
 
+    async def complete_instagram_oauth(self, db: Session, code: str, state: str) -> dict:
+        if not self._verify_state(state):
+            raise InstagramOAuthError("Invalid OAuth state")
+        token_data = await instagram_api_client.exchange_code(code)
+        long_lived = await instagram_api_client.exchange_long_lived_token(token_data["access_token"])
+        accounts = await instagram_api_client.get_accounts(long_lived["access_token"])
+        business_account = None
+        page_name = None
+        for page in accounts.get("data", []):
+            business_account = await instagram_api_client.get_instagram_business_account(page["id"], long_lived["access_token"])
+            if business_account:
+                page_name = page.get("name")
+                break
+        if not business_account:
+            raise InstagramOAuthError("No Instagram business account found for this Facebook page")
+
+        connection = db.query(PlatformConnection).filter(PlatformConnection.platform == "instagram").first()
+        if connection is None:
+            connection = PlatformConnection(platform="instagram")
+            db.add(connection)
+        connection.account_label = business_account.get("name") or page_name or "Instagram account"
+        connection.account_handle = f"@{business_account.get('username')}" if business_account.get("username") else None
+        connection.access_token = long_lived["access_token"]
+        connection.refresh_token = token_data.get("access_token")
+        connection.metadata_json = json.dumps(
+            {
+                "instagram_account_id": business_account.get("id"),
+                "page_name": page_name,
+                "expires_at": long_lived.get("expires_at"),
+            }
+        )
+        connection.is_active = True
+        db.commit()
+        db.refresh(connection)
+        return self.connector_status(db, "instagram")
+
     def disconnect_platform(self, db: Session, platform: str) -> dict:
         connector_cls = CONNECTOR_REGISTRY.get(platform)
         if connector_cls is None:
@@ -57,6 +121,24 @@ class PublishingService:
             connection.metadata_json = json.dumps({"message": status.message})
             db.commit()
         return serialize_connection_status(status)
+
+    async def _publish_instagram(self, draft: PostDraft, connection: PlatformConnection, content: PublishContent) -> tuple[object, str | None]:
+        metadata = json.loads(connection.metadata_json or "{}")
+        instagram_account_id = metadata.get("instagram_account_id")
+        if not instagram_account_id:
+            raise InstagramOAuthError("Instagram account id missing")
+
+        connector_cls = CONNECTOR_REGISTRY["instagram"]
+        connector = connector_cls(token=connection.access_token)
+        payload = connector.build_payload(content)
+        relative = draft.asset.file_path.replace(str(settings.asset_dir), "/assets").replace("\\", "/")
+        image_url = f"{settings.public_app_url.rstrip('/')}{relative}"
+        container = await instagram_api_client.create_media_container(instagram_account_id, image_url, payload["caption_text"], connection.access_token)
+        published = await instagram_api_client.publish_media_container(instagram_account_id, container["id"], connection.access_token)
+        result = connector.publish(content)
+        result.external_id = published.get("id", result.external_id)
+        result.details = {**(result.details or {}), "container": container, "publish": published, "image_url": image_url}
+        return result, result.permalink
 
     def publish_due_drafts(self, db: Session, now: datetime | None = None) -> list[dict]:
         current_time = now or datetime.utcnow()
@@ -88,7 +170,6 @@ class PublishingService:
                 delivery.error_message = f"Unsupported platform: {delivery.platform}"
                 continue
 
-            connector = connector_cls(token=connection.access_token)
             content = PublishContent(
                 title=draft.title,
                 caption=draft.caption,
@@ -96,18 +177,33 @@ class PublishingService:
                 media_path=draft.asset.file_path,
                 scheduled_for=delivery.scheduled_for,
             )
-            result = connector.publish(content)
+
+            try:
+                if delivery.platform == "instagram":
+                    result, permalink = asyncio.run(self._publish_instagram(draft, connection, content))
+                else:
+                    connector = connector_cls(token=connection.access_token)
+                    result = connector.publish(content)
+                    permalink = result.permalink
+            except Exception as exc:
+                delivery.status = "failed"
+                delivery.error_message = str(exc)
+                continue
+
             delivery.status = result.status
             delivery.result_json = serialize_publish_result(result)
             delivery.error_message = None
-            results.append({
-                "draft_id": draft.id,
-                "platform": delivery.platform,
-                "status": result.status,
-                "permalink": result.permalink,
-            })
+            results.append(
+                {
+                    "draft_id": draft.id,
+                    "platform": delivery.platform,
+                    "status": result.status,
+                    "permalink": permalink,
+                }
+            )
 
-            draft.status = PostStatus.generated if any(item.status != "published" for item in draft.deliveries if item.id != delivery.id) else PostStatus.published
+            sibling_statuses = [item.status for item in draft.deliveries if item.id != delivery.id]
+            draft.status = PostStatus.published if all(status == "published" for status in sibling_statuses + [result.status]) else PostStatus.generated
 
         db.commit()
         return results

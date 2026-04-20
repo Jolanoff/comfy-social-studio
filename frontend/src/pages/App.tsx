@@ -181,6 +181,10 @@ export function App() {
         headers: API_HEADERS,
       })
       if (!res.ok) throw new Error(`Connect failed with ${res.status}`)
+      const data = await res.json()
+      if (platform === 'instagram' && data?.message) {
+        window.open(data.message, '_blank', 'noopener,noreferrer,width=720,height=820')
+      }
       await loadPlatforms()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to connect platform')
@@ -420,8 +424,8 @@ export function App() {
 
         {error && <div className="rounded-2xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-sm text-red-200"><span className="font-semibold">Something broke:</span> {error}</div>}
 
-        <div className="grid gap-6 lg:grid-cols-[420px_minmax(0,1fr)]">
-          <section className="rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 backdrop-blur lg:sticky lg:top-4 lg:h-fit">
+        <div className={`grid gap-6 ${activeView === 'schedule' ? '' : 'lg:grid-cols-[420px_minmax(0,1fr)]'}`}>
+          {activeView !== 'schedule' && <section className="rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 backdrop-blur lg:sticky lg:top-4 lg:h-fit">
             <div className="mb-5 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold">Create draft</h2>
@@ -451,7 +455,7 @@ export function App() {
                 <button onClick={requestDeleteAllDrafts} disabled={busy || drafts.length === 0} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Clear all</button>
               </div>
             </div>
-          </section>
+          </section>}
 
           <section className="space-y-5">
             {activeView === 'characters' && (

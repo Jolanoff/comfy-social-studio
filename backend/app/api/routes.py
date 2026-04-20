@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from app.core.security import require_api_key
@@ -11,6 +12,7 @@ from app.db.session import get_db
 from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PostStatus, PromptRecord, SavedCharacter
 from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse
 from app.services.orchestrator import GenerationOrchestrator
+from app.services.platforms.instagram_api import InstagramOAuthError
 from app.services.publishing.service import publishing_service
 from app.services.scheduler.service import draft_scheduler
 from app.services.storage.local_store import LocalAssetStore
@@ -160,6 +162,21 @@ def connect_platform(platform: str, db: Session = Depends(get_db)):
         return publishing_service.connect_platform(db, platform)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except InstagramOAuthError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/platforms/instagram/callback", response_class=HTMLResponse)
+async def instagram_callback(code: str | None = None, state: str | None = None, error: str | None = None, db: Session = Depends(get_db)):
+    if error:
+        return HTMLResponse(f"<html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:32px;'><h1>Instagram connection failed</h1><p>{error}</p></body></html>", status_code=400)
+    if not code or not state:
+        return HTMLResponse("<html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:32px;'><h1>Instagram connection failed</h1><p>Missing code or state.</p></body></html>", status_code=400)
+    try:
+        status = await publishing_service.complete_instagram_oauth(db, code, state)
+    except InstagramOAuthError as exc:
+        return HTMLResponse(f"<html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:32px;'><h1>Instagram connection failed</h1><p>{str(exc)}</p></body></html>", status_code=400)
+    return HTMLResponse(f"<html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:32px;'><h1>Instagram connected</h1><p>{status.get('account_handle') or status.get('account_label') or 'Account linked successfully'} is ready for scheduled publishing.</p><script>window.close()</script></body></html>")
 
 
 @router.delete("/platforms/{platform}/connect", response_model=PlatformConnectionResponse)

@@ -43,9 +43,25 @@ User / UI
 - `tests/` unit tests
 - `docker/` compose setup
 
-## Current mode
-This build is **draft only**.
-It prepares platform-ready draft payloads and scheduling metadata, but does not publish externally yet.
+## Publishing mode
+This build now supports a real Instagram publishing path when OAuth is configured.
+Other platforms still use modular connector placeholders so X and TikTok can be added next without restructuring.
+
+### Instagram setup
+Add these backend environment variables:
+
+```env
+PUBLIC_APP_URL=https://your-public-backend-url
+INSTAGRAM_CLIENT_ID=...
+INSTAGRAM_CLIENT_SECRET=...
+INSTAGRAM_REDIRECT_URI=https://your-public-backend-url/api/platforms/instagram/callback
+INSTAGRAM_SCOPES_RAW=instagram_business_basic,instagram_business_content_publish
+```
+
+Notes:
+- The backend must be publicly reachable so Instagram can hit the OAuth callback.
+- Published images must also be reachable by Instagram, so `PUBLIC_APP_URL` must serve `/assets/...` externally.
+- Use an Instagram Business or Creator account linked to a Facebook Page.
 
 ## Run locally
 

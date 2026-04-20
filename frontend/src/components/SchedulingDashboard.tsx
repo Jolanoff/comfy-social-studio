@@ -120,7 +120,8 @@ export function SchedulingDashboard({
   const connectedInstagram = platforms.find((platform) => platform.platform === 'instagram')
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_380px]">
+    <div className="space-y-6">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_380px]">
       <section className="space-y-5 rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 backdrop-blur">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
@@ -298,6 +299,7 @@ export function SchedulingDashboard({
           )}
         </section>
       </aside>
+      </div>
     </div>
   )
 }
