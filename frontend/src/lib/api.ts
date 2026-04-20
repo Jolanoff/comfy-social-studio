@@ -3,7 +3,9 @@ const apiKey = (import.meta.env.VITE_API_KEY || '').trim()
 
 function normalizeBase(url: string) {
   if (!url) {
-    return `${window.location.protocol}//${window.location.hostname}:8000/api`
+    const current = window.location
+    const backendPort = current.port === '4173' ? '8000' : current.port || '8000'
+    return `${current.protocol}//${current.hostname}:${backendPort}/api`
   }
   return url.endsWith('/api') ? url : `${url.replace(/\/$/, '')}/api`
 }

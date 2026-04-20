@@ -26,6 +26,7 @@ class PromptRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     assets: Mapped[list["GeneratedAsset"]] = relationship(back_populates="prompt")
+    saved_characters: Mapped[list["SavedCharacter"]] = relationship(back_populates="prompt")
 
 
 class GeneratedAsset(Base):
@@ -43,6 +44,7 @@ class GeneratedAsset(Base):
 
     prompt: Mapped[PromptRecord] = relationship(back_populates="assets")
     drafts: Mapped[list["PostDraft"]] = relationship(back_populates="asset")
+    character_previews: Mapped[list["SavedCharacter"]] = relationship(back_populates="preview_asset")
 
 
 class PostDraft(Base):
@@ -56,6 +58,7 @@ class PostDraft(Base):
     tone: Mapped[str] = mapped_column(String(50), default="aesthetic")
     status: Mapped[PostStatus] = mapped_column(SqlEnum(PostStatus), default=PostStatus.draft)
     requires_review: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
     scheduled_for: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     target_platforms: Mapped[str] = mapped_column(Text, default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
@@ -63,6 +66,24 @@ class PostDraft(Base):
 
     asset: Mapped[GeneratedAsset] = relationship(back_populates="drafts")
     deliveries: Mapped[list["PlatformDelivery"]] = relationship(back_populates="draft")
+
+
+class SavedCharacter(Base):
+    __tablename__ = "saved_characters"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(255), index=True)
+    prompt_id: Mapped[int | None] = mapped_column(ForeignKey("prompts.id"), nullable=True)
+    preview_asset_id: Mapped[int | None] = mapped_column(ForeignKey("generated_assets.id"), nullable=True)
+    preview_image_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    positive_prompt: Mapped[str] = mapped_column(Text)
+    negative_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    prompt: Mapped[PromptRecord | None] = relationship(back_populates="saved_characters")
+    preview_asset: Mapped[GeneratedAsset | None] = relationship(back_populates="character_previews")
 
 
 class PlatformDelivery(Base):

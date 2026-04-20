@@ -18,6 +18,14 @@ class LocalAssetStore:
         metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         return str(target_file), str(metadata_path)
 
+    def save_uploaded_file(self, source_path: str | Path, asset_name: str) -> str:
+        target_dir = settings.asset_dir / asset_name
+        target_dir.mkdir(parents=True, exist_ok=True)
+        source = Path(source_path)
+        target_file = target_dir / source.name
+        shutil.copy2(source, target_file)
+        return str(target_file)
+
     def delete_generated_asset(self, file_path: str | Path | None, metadata: dict | None = None) -> None:
         """Remove the stored asset directory and any downloaded Comfy file linked to it."""
         metadata = metadata or {}
