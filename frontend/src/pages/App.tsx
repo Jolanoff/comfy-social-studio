@@ -242,6 +242,25 @@ export function App() {
     }
   }
 
+  async function updateScheduledDraft(draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[]; draft_ids?: number[] }) {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/schedule/${draftId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...API_HEADERS },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) throw new Error(`Update scheduling failed with ${res.status}`)
+      await loadDrafts({ silent: true })
+      setActiveView('schedule')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update scheduled post')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function runScheduleNow() {
     try {
       setBusy(true)
@@ -516,6 +535,7 @@ export function App() {
                 onConnectPlatform={connectPlatform}
                 onDisconnectPlatform={disconnectPlatform}
                 onSchedule={scheduleDraft}
+                onUpdateSchedule={updateScheduledDraft}
                 onRunNow={runScheduleNow}
                 onRunAllScheduledNow={runAllScheduledNow}
                 onDeleteScheduledDraft={requestDeleteDraft}

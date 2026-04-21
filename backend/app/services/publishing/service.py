@@ -12,9 +12,29 @@ from app.core.config import settings
 from app.models.entities import PlatformConnection, PlatformDelivery, PostDraft, PostStatus
 from app.services.platforms.connectors import CONNECTOR_REGISTRY, PublishContent, serialize_connection_status, serialize_publish_result
 from app.services.platforms.instagram_api import InstagramOAuthError, instagram_api_client
+from app.services.storage.public_image_store import PublicImageUploadError, public_image_store
 
 
 class PublishingService:
+    async def _ensure_public_image(self, draft: PostDraft) -> str:
+        asset_metadata = json.loads(draft.asset.metadata_json or "{}") if draft.asset and draft.asset.metadata_json else {}
+        image_url = (asset_metadata.get("public_image") or {}).get("link")
+        if image_url:
+            return image_url
+
+        if not draft.asset:
+            raise InstagramOAuthError("Draft asset missing")
+
+        try:
+            uploaded = await public_image_store.upload_cloudinary(draft.asset.file_path)
+        except PublicImageUploadError as exc:
+            raise InstagramOAuthError(str(exc)) from exc
+
+        asset_metadata["public_image"] = uploaded
+        asset_metadata.pop("public_image_error", None)
+        draft.asset.metadata_json = json.dumps(asset_metadata)
+        return uploaded.get("link")
+
     def _ensure_env_instagram_connection(self, db: Session) -> PlatformConnection | None:
         if not settings.instagram_access_token or not settings.instagram_account_id:
             return None
@@ -206,11 +226,7 @@ class PublishingService:
         connector_cls = CONNECTOR_REGISTRY["instagram"]
         connector = connector_cls(token=connection.access_token)
         payload = connector.build_payload(content)
-        asset_metadata = json.loads(draft.asset.metadata_json or "{}") if draft.asset and draft.asset.metadata_json else {}
-        image_url = (asset_metadata.get("public_image") or {}).get("link")
-        if not image_url:
-            relative = draft.asset.file_path.replace(str(settings.asset_dir), "/assets").replace("\\", "/")
-            image_url = f"{settings.public_app_url.rstrip('/')}{relative}"
+        image_url = await self._ensure_public_image(draft)
         container = await instagram_api_client.create_media_container(instagram_account_id, image_url, payload["caption_text"], connection.access_token)
         published = await instagram_api_client.publish_media_container(instagram_account_id, container["id"], connection.access_token)
         result = connector.publish(content)
@@ -231,11 +247,7 @@ class PublishingService:
         image_urls: list[str] = []
 
         for draft in drafts:
-            asset_metadata = json.loads(draft.asset.metadata_json or "{}") if draft.asset and draft.asset.metadata_json else {}
-            image_url = (asset_metadata.get("public_image") or {}).get("link")
-            if not image_url:
-                relative = draft.asset.file_path.replace(str(settings.asset_dir), "/assets").replace("\\", "/")
-                image_url = f"{settings.public_app_url.rstrip('/')}{relative}"
+            image_url = await self._ensure_public_image(draft)
             image_urls.append(image_url)
             child = await instagram_api_client.create_media_container(instagram_account_id, image_url, "", connection.access_token)
             child_ids.append(child["id"])

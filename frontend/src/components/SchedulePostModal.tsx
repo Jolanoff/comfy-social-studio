@@ -23,6 +23,8 @@ type Props = {
   canSchedule: boolean
   onSchedule: () => void
   onClose: () => void
+  submitLabel?: string
+  description?: string
 }
 
 function splitTags(hashtags: string) {
@@ -54,11 +56,14 @@ export function SchedulePostModal({
   canSchedule,
   onSchedule,
   onClose,
+  submitLabel = 'Schedule carousel',
+  description = 'Pick up to 4 approved images for a carousel, then schedule the post.',
 }: Props) {
   const leadDraft = selectedDrafts[0] || null
 
   function toggleDraft(id: number) {
     if (selectedDraftIds.includes(id)) {
+      if (selectedDraftIds.length === 1) return
       setSelectedDraftIds(selectedDraftIds.filter((item) => item !== id))
       return
     }
@@ -69,7 +74,7 @@ export function SchedulePostModal({
   return (
     <BaseModal
       title="Schedule approved post"
-      description="Pick up to 4 approved images for a carousel, then schedule the post."
+      description={description}
       onClose={onClose}
       maxWidth="max-w-6xl"
     >
@@ -77,13 +82,13 @@ export function SchedulePostModal({
         <div className="rounded-2xl border border-dashed border-slate-800 p-4 text-sm text-slate-400">No approved images yet. Approve from the gallery first.</div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
-          <div className="space-y-4">
+          <div className="min-h-0 space-y-4">
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <div className="text-sm font-medium text-slate-300">Select images</div>
                 <div className="text-xs text-slate-500">{selectedDraftIds.length}/4 selected</div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid max-h-[60vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
                 {approvedDrafts.map((draft) => {
                   const imageSrc = draft.image_url ? `${backendOrigin}${draft.image_url}` : null
                   const active = selectedDraftIds.includes(draft.id)
@@ -117,13 +122,7 @@ export function SchedulePostModal({
               <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
                 <div className="text-sm font-semibold text-slate-100">Lead image</div>
                 <div className="mt-2 text-xs text-slate-400">The first selected image anchors the post metadata.</div>
-                <div className="mt-3 text-xs text-slate-400">
-                  {selectedDrafts.every((draft) => draft.public_image_url) ? (
-                    <span>All selected images have public URLs ready.</span>
-                  ) : (
-                    <span className="text-amber-300">One or more selected images are missing a public URL.</span>
-                  )}
-                </div>
+                <div className="mt-3 text-xs text-slate-400">Cloudinary upload happens only when an approved post is actually published.</div>
               </div>
             )}
 
@@ -155,7 +154,7 @@ export function SchedulePostModal({
 
             <div className="flex justify-end gap-3">
               <button onClick={onClose} className="rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-900">Cancel</button>
-              <button onClick={onSchedule} disabled={busy || !canSchedule} className="rounded-2xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50">Schedule carousel</button>
+              <button onClick={onSchedule} disabled={busy || !canSchedule} className="rounded-2xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50">{submitLabel}</button>
             </div>
           </div>
         </div>

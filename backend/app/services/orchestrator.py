@@ -13,7 +13,6 @@ from app.services.prompts.engine import PromptEngine
 from app.services.publishers.draft_publishers import PUBLISHER_MAP
 from app.services.scheduler.service import draft_scheduler
 from app.services.storage.local_store import LocalAssetStore
-from app.services.storage.public_image_store import PublicImageUploadError, public_image_store
 
 
 class GenerationOrchestrator:
@@ -66,11 +65,6 @@ class GenerationOrchestrator:
             "mode": comfy_metadata.get("mode", "draft-only"),
             "comfy": comfy_metadata,
         }
-
-        try:
-            metadata["public_image"] = await public_image_store.upload_cloudinary(generated_path)
-        except PublicImageUploadError as exc:
-            metadata["public_image_error"] = str(exc)
 
         file_path, _ = self.storage.save_generated_asset(
             generated_path,

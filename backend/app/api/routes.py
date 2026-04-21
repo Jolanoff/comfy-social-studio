@@ -171,6 +171,59 @@ def schedule_post(request: ScheduledPostCreate, db: Session = Depends(get_db)):
     )
 
 
+@router.patch("/schedule/{draft_id}", response_model=DraftResponse)
+def update_scheduled_post(draft_id: int, request: ScheduledPostCreate, db: Session = Depends(get_db)):
+    draft = db.query(PostDraft).filter(PostDraft.id == draft_id).first()
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    if draft.requires_review:
+        raise HTTPException(status_code=400, detail="Only approved images can be scheduled")
+    if request.scheduled_for.date() < datetime.utcnow().date():
+        raise HTTPException(status_code=400, detail="Cannot schedule a post in the past")
+
+    if request.title is not None:
+        draft.title = request.title
+    if request.caption is not None:
+        draft.caption = request.caption
+    if request.hashtags is not None:
+        draft.hashtags = request.hashtags
+    draft.target_platforms = json.dumps(request.target_platforms)
+    draft.scheduled_for = request.scheduled_for
+    draft.status = PostStatus.scheduled
+
+    selected_ids = request.draft_ids or [draft.id]
+    draft_asset_ids: list[int] = []
+    for selected_id in selected_ids:
+        extra = db.query(PostDraft).filter(PostDraft.id == selected_id).first()
+        if not extra or extra.requires_review or not extra.asset:
+            raise HTTPException(status_code=400, detail="All carousel items must be approved drafts with assets")
+        draft_asset_ids.append(extra.asset_id)
+
+    publishing_service.refresh_schedule(db, draft)
+    deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft.id).all()
+    for delivery in deliveries:
+        existing_payload = json.loads(delivery.payload_json or "{}")
+        existing_payload["carousel"] = {
+            "carousel_draft_ids": selected_ids,
+            "carousel_asset_ids": draft_asset_ids,
+        }
+        delivery.payload_json = json.dumps(existing_payload)
+
+    db.commit()
+    db.refresh(draft)
+    draft_scheduler.schedule_marker(draft.id, request.scheduled_for)
+    return DraftResponse(
+        id=draft.id,
+        title=draft.title,
+        caption=draft.caption,
+        hashtags=draft.hashtags,
+        tone=draft.tone,
+        status=draft.status.value,
+        target_platforms=json.loads(draft.target_platforms),
+        scheduled_for=draft.scheduled_for,
+    )
+
+
 @router.get("/platforms", response_model=list[PlatformConnectionResponse])
 def list_platform_connections(db: Session = Depends(get_db)):
     platforms = ["instagram", "x", "tiktok"]
