@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.security import require_api_key
 from app.db.session import get_db
 from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PostStatus, PromptRecord, SavedCharacter
-from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, PlatformTokenConnectRequest, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse, UploadedDraftCreate, XPostCreate
+from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, PlatformTokenConnectRequest, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse
 from app.services.orchestrator import GenerationOrchestrator
 from app.services.platforms.instagram_api import InstagramOAuthError
 from app.services.publishing.service import publishing_service
@@ -85,44 +85,6 @@ async def upload_draft(
     db.add(draft)
     db.commit()
     db.refresh(draft)
-    return DraftResponse(id=draft.id, title=draft.title, caption=draft.caption, hashtags=draft.hashtags, tone=draft.tone, status=draft.status.value, target_platforms=json.loads(draft.target_platforms), scheduled_for=draft.scheduled_for)
-
-
-@router.post("/x-posts", response_model=DraftResponse)
-def create_x_post(request: XPostCreate, db: Session = Depends(get_db)):
-    asset_id = None
-    if request.draft_id is not None:
-        source_draft = db.query(PostDraft).filter(PostDraft.id == request.draft_id).first()
-        if not source_draft or not source_draft.asset:
-            raise HTTPException(status_code=404, detail="Source draft not found")
-        asset_id = source_draft.asset_id
-    else:
-        prompt_record = PromptRecord(theme="x-post", raw_prompt=request.caption, enhanced_prompt=request.caption, source="manual_x")
-        db.add(prompt_record)
-        db.flush()
-        asset = GeneratedAsset(prompt_id=prompt_record.id, file_path="", workflow_name="manual_x", metadata_json=json.dumps({"mode": "text-only", "source": "manual_x"}))
-        db.add(asset)
-        db.flush()
-        asset_id = asset.id
-
-    draft = PostDraft(
-        asset_id=asset_id,
-        title=request.title,
-        caption=request.caption,
-        hashtags="",
-        tone="manual",
-        status=PostStatus.scheduled if request.scheduled_for else PostStatus.approved,
-        requires_review=False,
-        scheduled_for=request.scheduled_for,
-        target_platforms=json.dumps(["x"]),
-    )
-    db.add(draft)
-    db.commit()
-    db.refresh(draft)
-    if request.scheduled_for:
-        publishing_service.refresh_schedule(db, draft)
-        db.commit()
-        db.refresh(draft)
     return DraftResponse(id=draft.id, title=draft.title, caption=draft.caption, hashtags=draft.hashtags, tone=draft.tone, status=draft.status.value, target_platforms=json.loads(draft.target_platforms), scheduled_for=draft.scheduled_for)
 
 
@@ -212,12 +174,33 @@ def update_draft(draft_id: int, update: ReviewUpdate, db: Session = Depends(get_
 def schedule_post(request: ScheduledPostCreate, db: Session = Depends(get_db)):
     draft_id = request.draft_id or (request.draft_ids[0] if request.draft_ids else None)
     draft = db.query(PostDraft).filter(PostDraft.id == draft_id).first() if draft_id is not None else None
-    if not draft:
-        raise HTTPException(status_code=404, detail="Draft not found")
-    if draft.requires_review:
-        raise HTTPException(status_code=400, detail="Only approved images can be scheduled")
     if request.scheduled_for.date() < datetime.utcnow().date():
         raise HTTPException(status_code=400, detail="Cannot schedule a post in the past")
+    if "instagram" in request.target_platforms and not request.draft_ids and draft is None:
+        raise HTTPException(status_code=400, detail="Instagram requires at least one image")
+
+    if draft is None:
+        prompt_record = PromptRecord(theme="scheduled-post", raw_prompt=request.caption or request.title or "scheduled post", enhanced_prompt=request.caption or request.title or "scheduled post", source="schedule")
+        db.add(prompt_record)
+        db.flush()
+        asset = GeneratedAsset(prompt_id=prompt_record.id, file_path="", workflow_name="scheduled_post", metadata_json=json.dumps({"mode": "text-only", "source": "schedule"}))
+        db.add(asset)
+        db.flush()
+        draft = PostDraft(
+            asset_id=asset.id,
+            title=request.title or "Untitled post",
+            caption=request.caption or "",
+            hashtags=request.hashtags or "",
+            tone="manual",
+            status=PostStatus.scheduled,
+            requires_review=False,
+            scheduled_for=request.scheduled_for,
+            target_platforms=json.dumps(request.target_platforms),
+        )
+        db.add(draft)
+        db.flush()
+    elif draft.requires_review:
+        raise HTTPException(status_code=400, detail="Only approved images can be scheduled")
 
     if request.title is not None:
         draft.title = request.title
@@ -274,6 +257,8 @@ def update_scheduled_post(draft_id: int, request: ScheduledPostCreate, db: Sessi
         raise HTTPException(status_code=400, detail="Only approved images can be scheduled")
     if request.scheduled_for.date() < datetime.utcnow().date():
         raise HTTPException(status_code=400, detail="Cannot schedule a post in the past")
+    if "instagram" in request.target_platforms and not request.draft_ids and not (draft.asset and draft.asset.file_path):
+        raise HTTPException(status_code=400, detail="Instagram requires at least one image")
 
     if request.title is not None:
         draft.title = request.title

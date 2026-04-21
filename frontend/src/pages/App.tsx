@@ -7,7 +7,6 @@ import { SaveCharacterModal } from '../components/SaveCharacterModal'
 import { ThemeModal } from '../components/ThemeModal'
 import { SchedulingDashboard } from '../components/SchedulingDashboard'
 import { UploadImageModal } from '../components/UploadImageModal'
-import { ComposeXPostModal } from '../components/ComposeXPostModal'
 import { API_BASE, API_HEADERS } from '../lib/api'
 import { applyThemePrompt, buildThemeId, loadThemes, saveThemes, stripThemePrompt, type PromptTheme } from '../lib/themes'
 import type { ActiveView, Draft, PlatformConnection, SavedCharacter } from '../lib/types'
@@ -48,11 +47,6 @@ export function App() {
   const [uploadHashtags, setUploadHashtags] = useState('')
   const [uploadPlatforms, setUploadPlatforms] = useState<string[]>(['instagram'])
   const [uploadFile, setUploadFile] = useState<File | null>(null)
-  const [showXModal, setShowXModal] = useState(false)
-  const [xTitle, setXTitle] = useState('')
-  const [xCaption, setXCaption] = useState('')
-  const [xDraftId, setXDraftId] = useState<number | null>(null)
-  const [xScheduledFor, setXScheduledFor] = useState('')
 
   const backendOrigin = useMemo(() => API_BASE.replace(/\/api$/, ''), [])
   const selectedTheme = themes.find((theme) => theme.id === selectedThemeId) || null
@@ -189,36 +183,6 @@ export function App() {
       await loadDrafts({ silent: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to upload image draft')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function createXPost() {
-    if (!xCaption.trim() || !xTitle.trim()) return
-    try {
-      setBusy(true)
-      setError(null)
-      const res = await fetch(`${API_BASE}/x-posts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...API_HEADERS },
-        body: JSON.stringify({
-          title: xTitle.trim(),
-          caption: xCaption.trim(),
-          draft_id: xDraftId,
-          scheduled_for: xScheduledFor ? new Date(xScheduledFor).toISOString() : null,
-        }),
-      })
-      if (!res.ok) throw new Error(`X post creation failed with ${res.status}`)
-      setShowXModal(false)
-      setXTitle('')
-      setXCaption('')
-      setXDraftId(null)
-      setXScheduledFor('')
-      await loadDrafts({ silent: true })
-      setActiveView('schedule')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create X post')
     } finally {
       setBusy(false)
     }
@@ -588,7 +552,6 @@ export function App() {
               <div className="flex gap-3">
                 <button onClick={createDraft} disabled={busy} className="flex-1 rounded-2xl bg-gradient-to-r from-indigo-500 to-fuchsia-500 px-4 py-3 text-sm font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Generating…' : 'Generate draft'}</button>
                 <button onClick={() => setShowUploadModal(true)} disabled={busy} className="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-50">Upload image</button>
-                <button onClick={() => setShowXModal(true)} disabled={busy} className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-3 text-sm font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/20 disabled:cursor-not-allowed disabled:opacity-50">Write X post</button>
                 <button onClick={requestDeleteAllDrafts} disabled={busy || drafts.length === 0} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Clear all</button>
               </div>
             </div>
@@ -612,10 +575,11 @@ export function App() {
             )}
 
             {activeView === 'schedule' ? (
-              <SchedulingDashboard
-                approvedDrafts={approvedDrafts}
-                backendOrigin={backendOrigin}
-                platforms={platforms}
+            <SchedulingDashboard
+              approvedDrafts={approvedDrafts}
+              allDrafts={drafts}
+              backendOrigin={backendOrigin}
+              platforms={platforms}
                 onConnectPlatform={connectPlatform}
                 onDisconnectPlatform={disconnectPlatform}
                 onSchedule={scheduleDraft}
@@ -623,6 +587,7 @@ export function App() {
                 onRunNow={runScheduleNow}
                 onRunAllScheduledNow={runAllScheduledNow}
                 onDeleteScheduledDraft={requestDeleteDraft}
+                onOpenUpload={() => setShowUploadModal(true)}
                 busy={busy}
               />
             ) : activeView === 'characters' ? (
@@ -639,7 +604,6 @@ export function App() {
       {selectedDraft && <DraftDetailsModal draft={selectedDraft} backendOrigin={backendOrigin} busy={busy} onClose={() => setSelectedDraft(null)} onApprove={approveDraft} onReject={rejectApprovedDraft} onToggleFavorite={toggleFavorite} onSaveCharacter={saveCharacter} onDelete={requestDeleteDraft} />}
       {showThemeModal && <ThemeModal onSubmit={saveImportedTheme} onClose={() => setShowThemeModal(false)} />}
       {showUploadModal && <UploadImageModal title={uploadTitle} setTitle={setUploadTitle} caption={uploadCaption} setCaption={setUploadCaption} hashtags={uploadHashtags} setHashtags={setUploadHashtags} platforms={uploadPlatforms} setPlatforms={setUploadPlatforms} selectedFile={uploadFile} setSelectedFile={setUploadFile} busy={busy} onClose={() => setShowUploadModal(false)} onSubmit={uploadImageDraft} />}
-      {showXModal && <ComposeXPostModal title={xTitle} setTitle={setXTitle} caption={xCaption} setCaption={setXCaption} selectedDraftId={xDraftId} setSelectedDraftId={setXDraftId} drafts={approvedDrafts.map((draft) => ({ id: draft.id, title: draft.title }))} scheduledFor={xScheduledFor} setScheduledFor={setXScheduledFor} busy={busy} onClose={() => setShowXModal(false)} onSubmit={createXPost} />}
       {draftToSave && <SaveCharacterModal defaultName={draftToSave.title?.slice(0, 40)?.trim() || 'New character'} onSubmit={submitSaveCharacter} onClose={() => setDraftToSave(null)} />}
       {pendingDelete && <ConfirmModal title={pendingDelete.title} description={pendingDelete.description} onConfirm={confirmDelete} onClose={() => setPendingDelete(null)} />}
     </main>

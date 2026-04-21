@@ -25,7 +25,7 @@ class PublishContent:
     title: str
     caption: str
     hashtags: str
-    media_path: str
+    media_path: str | None = None
     scheduled_for: datetime | None = None
 
 
@@ -84,7 +84,7 @@ class BaseConnector:
 
     def publish(self, content: PublishContent) -> PublishResult:
         payload = self.build_payload(content)
-        media_name = Path(content.media_path).name
+        media_name = Path(content.media_path).name if content.media_path else None
         external_id = f"{self.platform_name}-{int(datetime.utcnow().timestamp())}"
         return PublishResult(
             external_id=external_id,

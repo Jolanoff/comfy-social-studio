@@ -315,9 +315,9 @@ class PublishingService:
 
         for delivery in due_deliveries:
             draft = db.query(PostDraft).filter(PostDraft.id == delivery.draft_id).first()
-            if not draft or not draft.asset:
+            if not draft:
                 delivery.status = "failed"
-                delivery.error_message = "Draft or asset missing"
+                delivery.error_message = "Draft missing"
                 failures.append({"draft_id": delivery.draft_id, "platform": delivery.platform, "error_message": delivery.error_message})
                 continue
 
@@ -339,7 +339,7 @@ class PublishingService:
                 title=draft.title,
                 caption=draft.caption,
                 hashtags=draft.hashtags,
-                media_path=draft.asset.file_path,
+                media_path=draft.asset.file_path if draft.asset and draft.asset.file_path else None,
                 scheduled_for=delivery.scheduled_for,
             )
 
@@ -359,6 +359,8 @@ class PublishingService:
                         carousel_drafts.append(item)
                     result, permalink = asyncio.run(self._publish_instagram_carousel(carousel_drafts, connection, content))
                 elif delivery.platform == "instagram":
+                    if not draft.asset or not draft.asset.file_path:
+                        raise InstagramOAuthError("Instagram requires an image")
                     result, permalink = asyncio.run(self._publish_instagram(draft, connection, content))
                 else:
                     connector = connector_cls(token=connection.access_token)
