@@ -321,6 +321,7 @@ class PublishingService:
             except Exception as exc:
                 delivery.status = "failed"
                 delivery.error_message = str(exc)
+                draft.status = PostStatus.failed
                 continue
 
             delivery.status = result.status

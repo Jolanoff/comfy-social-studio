@@ -82,14 +82,17 @@ class InstagramApiClient:
             return data.get("instagram_business_account")
 
     async def create_media_container(self, instagram_account_id: str, image_url: str, caption_text: str, access_token: str) -> dict:
+        payload = {
+            "image_url": image_url,
+            "caption": caption_text,
+            "access_token": access_token,
+        }
+        if not caption_text:
+            payload["is_carousel_item"] = "true"
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.post(
                 f"{self.graph_base}/{instagram_account_id}/media",
-                data={
-                    "image_url": image_url,
-                    "caption": caption_text,
-                    "access_token": access_token,
-                },
+                data=payload,
             )
             return self._parse_response(response)
 

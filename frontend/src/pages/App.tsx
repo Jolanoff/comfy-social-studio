@@ -271,8 +271,10 @@ export function App() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.detail || `Publishing failed with ${res.status}`)
-      if (!data?.published?.length) setError('No due scheduled posts were ready to publish.')
       await loadDrafts({ silent: true })
+      if (!data?.published?.length) {
+        setError('Nothing published. If a scheduled post now shows failed, the backend caught the real publish error.')
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to run scheduled publishing')
     } finally {
@@ -290,8 +292,10 @@ export function App() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.detail || `Publishing failed with ${res.status}`)
-      if (!data?.published?.length) setError('No scheduled posts were available to publish.')
       await loadDrafts({ silent: true })
+      if (!data?.published?.length) {
+        setError('Nothing published. If a scheduled post now shows failed, the backend caught the real publish error.')
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to publish scheduled posts instantly')
     } finally {
