@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import json
 from datetime import datetime
+from mimetypes import guess_type
+from pathlib import Path
 from secrets import token_urlsafe
 
 from sqlalchemy.orm import Session
@@ -358,6 +360,35 @@ class PublishingService:
         result.details = {**(result.details or {}), "container": container, "publish": published, "image_urls": image_urls, "children": child_ids, "carousel_count": len(drafts)}
         return result, result.permalink
 
+    async def _publish_x(self, draft: PostDraft, connection: PlatformConnection, content: PublishContent) -> tuple[object, str | None]:
+        connector_cls = CONNECTOR_REGISTRY["x"]
+        connector = connector_cls(token=connection.access_token)
+        result = connector.publish(content)
+
+        text = "\n\n".join(part for part in [content.caption.strip(), content.hashtags.strip()] if part.strip()) or content.title.strip()
+        if not text:
+            raise XOAuthError("X post text is empty")
+
+        media_ids: list[str] = []
+        if draft.asset and draft.asset.file_path:
+            media_path = Path(draft.asset.file_path)
+            media_bytes = media_path.read_bytes()
+            media_type = guess_type(media_path.name)[0] or "application/octet-stream"
+            upload = await x_api_client.upload_media(connection.access_token, media_bytes, media_type)
+            media_id = upload.get("media_id_string") or str(upload.get("media_id")) if upload.get("media_id") else None
+            if not media_id:
+                raise XOAuthError("X media upload did not return a media id")
+            media_ids.append(media_id)
+
+        tweet = await x_api_client.create_tweet(connection.access_token, text, media_ids or None)
+        tweet_id = (tweet.get("data") or {}).get("id")
+        username = connection.account_handle.lstrip("@") if connection.account_handle else None
+        permalink = f"https://x.com/{username}/status/{tweet_id}" if username and tweet_id else None
+        result.external_id = tweet_id or result.external_id
+        result.permalink = permalink
+        result.details = {**(result.details or {}), "tweet": tweet, "media_ids": media_ids}
+        return result, permalink
+
     def publish_due_drafts(self, db: Session, now: datetime | None = None, include_all_scheduled: bool = False) -> list[dict]:
         current_time = now or datetime.utcnow()
         self._ensure_env_instagram_connection(db)
@@ -422,6 +453,8 @@ class PublishingService:
                     if not draft.asset or not draft.asset.file_path:
                         raise InstagramOAuthError("Instagram requires an image")
                     result, permalink = asyncio.run(self._publish_instagram(draft, connection, content))
+                elif delivery.platform == "x":
+                    result, permalink = asyncio.run(self._publish_x(draft, connection, content))
                 else:
                     connector = connector_cls(token=connection.access_token)
                     result = connector.publish(content)

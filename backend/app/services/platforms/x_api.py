@@ -18,6 +18,8 @@ class XApiClient:
     auth_base = "https://twitter.com/i/oauth2/authorize"
     token_url = "https://api.twitter.com/2/oauth2/token"
     me_url = "https://api.twitter.com/2/users/me"
+    post_tweet_url = "https://api.twitter.com/2/tweets"
+    media_upload_url = "https://upload.twitter.com/1.1/media/upload.json"
 
     def build_authorize_url(self, state: str, code_challenge: str) -> str:
         if not settings.x_client_id:
@@ -67,6 +69,27 @@ class XApiClient:
                 self.me_url,
                 params={"user.fields": "username,name"},
                 headers={"Authorization": f"Bearer {access_token}"},
+            )
+            return self._parse_response(response)
+
+    async def upload_media(self, access_token: str, media_bytes: bytes, media_type: str) -> dict:
+        async with httpx.AsyncClient(timeout=60) as client:
+            response = await client.post(
+                self.media_upload_url,
+                headers={"Authorization": f"Bearer {access_token}"},
+                files={"media": ("upload", media_bytes, media_type)},
+            )
+            return self._parse_response(response)
+
+    async def create_tweet(self, access_token: str, text: str, media_ids: list[str] | None = None) -> dict:
+        payload: dict = {"text": text}
+        if media_ids:
+            payload["media"] = {"media_ids": media_ids}
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.post(
+                self.post_tweet_url,
+                headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+                json=payload,
             )
             return self._parse_response(response)
 

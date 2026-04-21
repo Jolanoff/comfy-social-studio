@@ -45,7 +45,30 @@ User / UI
 
 ## Publishing mode
 This build now supports a real Instagram publishing path when OAuth is configured.
-Other platforms still use modular connector placeholders so X and TikTok can be added next without restructuring.
+This build now also supports real X posting with text-only posts and optional single-image uploads when a user access token is configured.
+
+### X setup
+Add these backend environment variables:
+
+```env
+X_ACCESS_TOKEN=...
+X_ACCOUNT_HANDLE=@yourhandle
+X_ACCOUNT_LABEL=Your X account
+```
+
+Optional OAuth connection settings:
+
+```env
+X_CLIENT_ID=...
+X_CLIENT_SECRET=...
+X_REDIRECT_URI=http://127.0.0.1:8000/api/platforms/x/callback
+X_SCOPES_RAW=tweet.read tweet.write users.read offline.access
+```
+
+Notes:
+- The easiest working route is a user access token generated for your own account in the X developer portal.
+- X posting currently supports text-only posts and single-image posts.
+- Multi-image X posts are not implemented yet.
 
 ### Instagram setup
 Add these backend environment variables:
