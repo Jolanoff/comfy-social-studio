@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.security import require_api_key
 from app.db.session import get_db
 from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PostStatus, PromptRecord, SavedCharacter
-from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse
+from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, PlatformTokenConnectRequest, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse
 from app.services.orchestrator import GenerationOrchestrator
 from app.services.platforms.instagram_api import InstagramOAuthError
 from app.services.publishing.service import publishing_service
@@ -164,6 +164,22 @@ def connect_platform(platform: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except InstagramOAuthError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/platforms/{platform}/token", response_model=PlatformConnectionResponse)
+def connect_platform_with_token(platform: str, payload: PlatformTokenConnectRequest, db: Session = Depends(get_db)):
+    try:
+        return publishing_service.connect_platform_with_token(
+            db,
+            platform,
+            access_token=payload.access_token,
+            account_label=payload.account_label,
+            account_handle=payload.account_handle,
+            instagram_account_id=payload.instagram_account_id,
+            page_name=payload.page_name,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.get("/platforms/instagram/callback", response_class=HTMLResponse)

@@ -63,6 +63,18 @@ Notes:
 - Published images must also be reachable by Instagram, so `PUBLIC_APP_URL` must serve `/assets/...` externally.
 - Use an Instagram Business or Creator account linked to a Facebook Page.
 
+### Manual access token setup
+If you already have a working Meta access token and do not want to finish OAuth app setup yet, the scheduling dashboard now supports a manual Instagram token path.
+
+Use the dashboard's platform connector panel to paste:
+- access token
+- optional account label
+- optional account handle
+- Instagram business account ID, recommended
+- optional Facebook page name
+
+This stores the token in the existing platform connection model and lets scheduled publishing use it directly.
+
 ## Run locally
 
 ### One click

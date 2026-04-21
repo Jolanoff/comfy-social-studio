@@ -72,6 +72,48 @@ class PublishingService:
         status.last_synced_at = connection.updated_at.isoformat() if connection.updated_at else status.last_synced_at
         return serialize_connection_status(status)
 
+    def connect_platform_with_token(
+        self,
+        db: Session,
+        platform: str,
+        *,
+        access_token: str,
+        account_label: str | None = None,
+        account_handle: str | None = None,
+        instagram_account_id: str | None = None,
+        page_name: str | None = None,
+    ) -> dict:
+        connector_cls = CONNECTOR_REGISTRY.get(platform)
+        if connector_cls is None:
+            raise ValueError(f"Unsupported platform: {platform}")
+
+        connection = db.query(PlatformConnection).filter(PlatformConnection.platform == platform).first()
+        if connection is None:
+            connection = PlatformConnection(platform=platform)
+            db.add(connection)
+
+        metadata: dict = {}
+        if connection.metadata_json:
+            try:
+                metadata = json.loads(connection.metadata_json)
+            except json.JSONDecodeError:
+                metadata = {}
+        if instagram_account_id:
+            metadata["instagram_account_id"] = instagram_account_id
+        if page_name:
+            metadata["page_name"] = page_name
+        metadata["mode"] = "manual_token"
+
+        connection.access_token = access_token
+        connection.account_label = account_label or connection.account_label or ("Instagram account" if platform == "instagram" else f"{platform.title()} account")
+        connection.account_handle = account_handle or connection.account_handle
+        connection.metadata_json = json.dumps(metadata)
+        connection.is_active = True
+
+        db.commit()
+        db.refresh(connection)
+        return self.connector_status(db, platform)
+
     async def complete_instagram_oauth(self, db: Session, code: str, state: str) -> dict:
         if not self._verify_state(state):
             raise InstagramOAuthError("Invalid OAuth state")

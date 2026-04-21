@@ -61,6 +61,14 @@ class PlatformConnectionResponse(BaseModel):
     message: str | None = None
 
 
+class PlatformTokenConnectRequest(BaseModel):
+    access_token: str = Field(..., min_length=10)
+    account_label: str | None = None
+    account_handle: str | None = None
+    instagram_account_id: str | None = None
+    page_name: str | None = None
+
+
 class ScheduleRunResponse(BaseModel):
     published: list[dict[str, Any]]
 

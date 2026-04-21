@@ -193,6 +193,24 @@ export function App() {
     }
   }
 
+  async function connectPlatformWithToken(platform: string, payload: { access_token: string; account_label?: string; account_handle?: string; instagram_account_id?: string; page_name?: string }) {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/platforms/${platform}/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...API_HEADERS },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) throw new Error(`Token connect failed with ${res.status}`)
+      await loadPlatforms()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to connect platform with token')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function disconnectPlatform(platform: string) {
     try {
       setBusy(true)
@@ -480,11 +498,12 @@ export function App() {
                 backendOrigin={backendOrigin}
                 platforms={platforms}
                 onConnectPlatform={connectPlatform}
-                onDisconnectPlatform={disconnectPlatform}
-                onSchedule={scheduleDraft}
-                onRunNow={runScheduleNow}
-                busy={busy}
-              />
+              onDisconnectPlatform={disconnectPlatform}
+              onSchedule={scheduleDraft}
+              onRunNow={runScheduleNow}
+              busy={busy}
+              onConnectPlatformWithToken={connectPlatformWithToken}
+            />
             ) : activeView === 'characters' ? (
               characters.length === 0 ? <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">No saved characters yet. Save one from a draft you like or create one manually above.</div> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{characters.map((character) => <CharacterCard key={character.id} character={character} backendOrigin={backendOrigin} onUse={applyCharacter} onDelete={requestDeleteCharacter} onUploadImage={uploadCharacterImage} />)}</div>
             ) : visibleDrafts.length === 0 ? (
