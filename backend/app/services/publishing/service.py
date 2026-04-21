@@ -218,6 +218,35 @@ class PublishingService:
         result.details = {**(result.details or {}), "container": container, "publish": published, "image_url": image_url}
         return result, result.permalink
 
+    async def _publish_instagram_carousel(self, drafts: list[PostDraft], connection: PlatformConnection, content: PublishContent) -> tuple[object, str | None]:
+        metadata = json.loads(connection.metadata_json or "{}")
+        instagram_account_id = metadata.get("instagram_account_id")
+        if not instagram_account_id:
+            raise InstagramOAuthError("Instagram account id missing")
+
+        connector_cls = CONNECTOR_REGISTRY["instagram"]
+        connector = connector_cls(token=connection.access_token)
+        payload = connector.build_payload(content)
+        child_ids: list[str] = []
+        image_urls: list[str] = []
+
+        for draft in drafts:
+            asset_metadata = json.loads(draft.asset.metadata_json or "{}") if draft.asset and draft.asset.metadata_json else {}
+            image_url = (asset_metadata.get("public_image") or {}).get("link")
+            if not image_url:
+                relative = draft.asset.file_path.replace(str(settings.asset_dir), "/assets").replace("\\", "/")
+                image_url = f"{settings.public_app_url.rstrip('/')}{relative}"
+            image_urls.append(image_url)
+            child = await instagram_api_client.create_media_container(instagram_account_id, image_url, "", connection.access_token)
+            child_ids.append(child["id"])
+
+        container = await instagram_api_client.create_carousel_container(instagram_account_id, child_ids, payload["caption_text"], connection.access_token)
+        published = await instagram_api_client.publish_media_container(instagram_account_id, container["id"], connection.access_token)
+        result = connector.publish(content)
+        result.external_id = published.get("id", result.external_id)
+        result.details = {**(result.details or {}), "container": container, "publish": published, "image_urls": image_urls, "children": child_ids, "carousel_count": len(drafts)}
+        return result, result.permalink
+
     def publish_due_drafts(self, db: Session, now: datetime | None = None, include_all_scheduled: bool = False) -> list[dict]:
         current_time = now or datetime.utcnow()
         self._ensure_env_instagram_connection(db)
@@ -258,8 +287,20 @@ class PublishingService:
                 scheduled_for=delivery.scheduled_for,
             )
 
+            delivery_payload = json.loads(delivery.payload_json or "{}")
+            carousel_meta = delivery_payload.get("carousel") or {}
+            carousel_draft_ids = carousel_meta.get("carousel_draft_ids") or []
+
             try:
-                if delivery.platform == "instagram":
+                if delivery.platform == "instagram" and carousel_draft_ids:
+                    carousel_drafts: list[PostDraft] = []
+                    for draft_id in carousel_draft_ids:
+                        item = db.query(PostDraft).filter(PostDraft.id == draft_id).first()
+                        if not item or not item.asset:
+                            raise InstagramOAuthError("Carousel draft missing asset")
+                        carousel_drafts.append(item)
+                    result, permalink = asyncio.run(self._publish_instagram_carousel(carousel_drafts, connection, content))
+                elif delivery.platform == "instagram":
                     result, permalink = asyncio.run(self._publish_instagram(draft, connection, content))
                 else:
                     connector = connector_cls(token=connection.access_token)

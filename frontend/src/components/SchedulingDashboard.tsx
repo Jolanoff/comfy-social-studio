@@ -49,6 +49,13 @@ function toUtcIso(value: string) {
   return new Date(value).toISOString()
 }
 
+function nowLocalInputValue() {
+  const now = new Date()
+  const offset = now.getTimezoneOffset()
+  const local = new Date(now.getTime() - offset * 60000)
+  return local.toISOString().slice(0, 16)
+}
+
 function formatSlotTime(iso: string | null | undefined) {
   if (!iso) return 'Not scheduled'
   return new Intl.DateTimeFormat(undefined, {
@@ -83,15 +90,15 @@ export function SchedulingDashboard({
   platforms: PlatformConnection[]
   onConnectPlatform: (platform: string) => void
   onDisconnectPlatform: (platform: string) => void
-  onSchedule: (draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[] }) => void
+  onSchedule: (draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[]; draft_ids?: number[] }) => void
   onRunNow: () => void
   busy: boolean
   onRunAllScheduledNow: () => void
   onDeleteScheduledDraft: (id: number) => void
 }) {
   const [cursor, setCursor] = useState(() => new Date())
-  const [selectedDraftId, setSelectedDraftId] = useState<number>(approvedDrafts[0]?.id ?? 0)
-  const [scheduledFor, setScheduledFor] = useState(() => toLocalInputValue(approvedDrafts[0]?.scheduled_for))
+  const [selectedDraftIds, setSelectedDraftIds] = useState<number[]>(approvedDrafts[0] ? [approvedDrafts[0].id] : [])
+  const [scheduledFor, setScheduledFor] = useState(() => toLocalInputValue(approvedDrafts[0]?.scheduled_for) || nowLocalInputValue())
   const [caption, setCaption] = useState(approvedDrafts[0]?.caption ?? '')
   const [title, setTitle] = useState(approvedDrafts[0]?.title ?? '')
   const [hashtags, setHashtags] = useState(approvedDrafts[0]?.hashtags ?? '')
@@ -100,20 +107,22 @@ export function SchedulingDashboard({
   const [deleteDraftId, setDeleteDraftId] = useState<number | null>(null)
 
   const scheduledDrafts = useMemo(() => approvedDrafts.filter((draft) => draft.scheduled_for), [approvedDrafts])
-  const selectedDraft = approvedDrafts.find((draft) => draft.id === selectedDraftId) ?? approvedDrafts[0] ?? null
+  const selectedDrafts = approvedDrafts.filter((draft) => selectedDraftIds.includes(draft.id))
+  const leadDraft = selectedDrafts[0] ?? approvedDrafts[0] ?? null
   const calendarDays = useMemo(() => buildCalendarDays(cursor), [cursor])
+  const minDateTime = nowLocalInputValue()
 
   React.useEffect(() => {
-    if (!selectedDraft && approvedDrafts[0]) {
-      setSelectedDraftId(approvedDrafts[0].id)
+    if (!leadDraft && approvedDrafts[0]) {
+      setSelectedDraftIds([approvedDrafts[0].id])
       return
     }
-    if (!selectedDraft) return
-    setTitle(selectedDraft.title)
-    setCaption(selectedDraft.caption)
-    setHashtags(selectedDraft.hashtags)
-    setScheduledFor(toLocalInputValue(selectedDraft.scheduled_for))
-  }, [selectedDraft?.id, approvedDrafts.length])
+    if (!leadDraft) return
+    setTitle(leadDraft.title)
+    setCaption(leadDraft.caption)
+    setHashtags(leadDraft.hashtags)
+    setScheduledFor(toLocalInputValue(leadDraft.scheduled_for) || nowLocalInputValue())
+  }, [leadDraft?.id, approvedDrafts.length])
 
   const draftsByDate = useMemo(() => {
     const map = new Map<string, Draft[]>()
@@ -126,11 +135,13 @@ export function SchedulingDashboard({
   }, [scheduledDrafts])
 
   const connectedInstagram = platforms.find((platform) => platform.platform === 'instagram')
-  const canSchedule = Boolean(selectedDraft && scheduledFor && selectedPlatforms.length > 0 && connectedInstagram?.connected)
+  const canSchedule = Boolean(leadDraft && scheduledFor && selectedPlatforms.length > 0 && connectedInstagram?.connected && selectedDraftIds.length > 0 && new Date(scheduledFor) >= new Date(minDateTime))
 
   function openScheduleModal(date?: Date) {
     if (date) {
-      const next = new Date(date)
+      const today = new Date()
+      const base = date < new Date(today.getFullYear(), today.getMonth(), today.getDate()) ? today : date
+      const next = new Date(base)
       next.setHours(12, 0, 0, 0)
       const offset = next.getTimezoneOffset()
       const local = new Date(next.getTime() - offset * 60000)
@@ -146,7 +157,7 @@ export function SchedulingDashboard({
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="text-xl font-semibold text-slate-100">Scheduling dashboard</h2>
-              <p className="mt-1 text-sm text-slate-400">Approved images only. Click a day to schedule fast.</p>
+              <p className="mt-1 text-sm text-slate-400">Approved images only. Click a day to schedule a single image or a carousel.</p>
             </div>
             <div className="flex gap-2">
               <button onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))} className="rounded-2xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-200 transition hover:border-slate-500 hover:bg-slate-800">←</button>
@@ -163,12 +174,14 @@ export function SchedulingDashboard({
             {calendarDays.map(({ key, date, inMonth }) => {
               const dateKey = date.toISOString().slice(0, 10)
               const items = draftsByDate.get(dateKey) ?? []
+              const isPast = date < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
               return (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => openScheduleModal(date)}
-                  className={`min-h-[126px] rounded-2xl border p-2 text-left transition ${inMonth ? 'border-slate-800 bg-slate-950/55 hover:border-fuchsia-500/40 hover:bg-slate-900' : 'border-slate-900 bg-slate-950/25 text-slate-600 hover:border-slate-700'}`}
+                  onClick={() => !isPast && openScheduleModal(date)}
+                  disabled={isPast}
+                  className={`min-h-[126px] rounded-2xl border p-2 text-left transition ${inMonth ? 'border-slate-800 bg-slate-950/55 hover:border-fuchsia-500/40 hover:bg-slate-900' : 'border-slate-900 bg-slate-950/25 text-slate-600 hover:border-slate-700'} ${isPast ? 'cursor-not-allowed opacity-45' : ''}`}
                 >
                   <div className="mb-2 flex items-center justify-between text-xs">
                     <span className="font-semibold">{date.getDate()}</span>
@@ -181,7 +194,7 @@ export function SchedulingDashboard({
                         <div className="mt-1 text-slate-400">{formatSlotTime(draft.scheduled_for)}</div>
                       </div>
                     ))}
-                    {items.length === 0 && <div className="text-[11px] text-slate-500">Click to schedule</div>}
+                    {items.length === 0 && <div className="text-[11px] text-slate-500">{isPast ? 'Past day' : 'Click to schedule'}</div>}
                   </div>
                 </button>
               )
@@ -221,6 +234,7 @@ export function SchedulingDashboard({
                         <div className="mt-2 flex flex-wrap gap-1">
                           {splitTags(draft.hashtags).slice(0, 4).map((tag) => <span key={tag} className="rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] text-sky-100">{tag}</span>)}
                         </div>
+                        {draft.carousel_draft_ids && draft.carousel_draft_ids.length > 1 && <div className="mt-2 text-[11px] text-fuchsia-300">Carousel with {draft.carousel_draft_ids.length} images</div>}
                         <div className="mt-3 flex justify-end">
                           <button onClick={() => setDeleteDraftId(draft.id)} className="rounded-2xl border border-red-900 bg-red-950/40 px-3 py-2 text-xs font-semibold text-red-200 transition hover:bg-red-950/60">Delete scheduled post</button>
                         </div>
@@ -274,9 +288,9 @@ export function SchedulingDashboard({
       {showScheduleModal && (
         <SchedulePostModal
           approvedDrafts={approvedDrafts}
-          selectedDraftId={selectedDraftId}
-          setSelectedDraftId={setSelectedDraftId}
-          selectedDraft={selectedDraft}
+          selectedDraftIds={selectedDraftIds}
+          setSelectedDraftIds={setSelectedDraftIds}
+          selectedDrafts={selectedDrafts}
           backendOrigin={backendOrigin}
           title={title}
           setTitle={setTitle}
@@ -286,14 +300,15 @@ export function SchedulingDashboard({
           setHashtags={setHashtags}
           scheduledFor={scheduledFor}
           setScheduledFor={setScheduledFor}
+          minDateTime={minDateTime}
           selectedPlatforms={selectedPlatforms}
           setSelectedPlatforms={setSelectedPlatforms}
           platforms={platforms}
           busy={busy}
           canSchedule={canSchedule}
           onSchedule={() => {
-            if (!selectedDraft) return
-            onSchedule(selectedDraft.id, { title, caption, hashtags, scheduled_for: toUtcIso(scheduledFor) || '', target_platforms: selectedPlatforms })
+            if (!leadDraft) return
+            onSchedule(leadDraft.id, { title, caption, hashtags, scheduled_for: toUtcIso(scheduledFor) || '', target_platforms: selectedPlatforms, draft_ids: selectedDraftIds })
             setShowScheduleModal(false)
           }}
           onClose={() => setShowScheduleModal(false)}

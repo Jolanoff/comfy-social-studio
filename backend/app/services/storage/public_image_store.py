@@ -44,5 +44,17 @@ class PublicImageStore:
             "version": payload.get("version"),
         }
 
+    async def delete_cloudinary(self, public_id: str | None) -> None:
+        if not public_id:
+            return
+        if not settings.cloudinary_cloud_name or not settings.cloudinary_api_key or not settings.cloudinary_api_secret:
+            return
+
+        endpoint = f"https://api.cloudinary.com/v1_1/{settings.cloudinary_cloud_name}/image/destroy"
+        auth = (settings.cloudinary_api_key, settings.cloudinary_api_secret)
+        async with httpx.AsyncClient(timeout=60, auth=auth) as client:
+            response = await client.post(endpoint, data={"public_id": public_id})
+            response.raise_for_status()
+
 
 public_image_store = PublicImageStore()

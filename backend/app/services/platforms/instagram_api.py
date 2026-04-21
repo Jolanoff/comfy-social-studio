@@ -122,5 +122,18 @@ class InstagramApiClient:
             response.raise_for_status()
         return payload
 
+    async def create_carousel_container(self, instagram_account_id: str, children: list[str], caption_text: str, access_token: str) -> dict:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.post(
+                f"{self.graph_base}/{instagram_account_id}/media",
+                data={
+                    "media_type": "CAROUSEL",
+                    "children": ",".join(children),
+                    "caption": caption_text,
+                    "access_token": access_token,
+                },
+            )
+            return self._parse_response(response)
+
 
 instagram_api_client = InstagramApiClient()

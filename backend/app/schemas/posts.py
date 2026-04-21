@@ -44,7 +44,8 @@ class DraftResponse(BaseModel):
 
 
 class ScheduledPostCreate(BaseModel):
-    draft_id: int
+    draft_id: int | None = None
+    draft_ids: list[int] = Field(default_factory=list)
     title: str | None = None
     caption: str | None = None
     hashtags: str | None = None

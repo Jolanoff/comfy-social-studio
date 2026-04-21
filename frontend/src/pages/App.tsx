@@ -223,7 +223,7 @@ export function App() {
     }
   }
 
-  async function scheduleDraft(draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[] }) {
+  async function scheduleDraft(draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[]; draft_ids?: number[] }) {
     try {
       setBusy(true)
       setError(null)

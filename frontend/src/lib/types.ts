@@ -15,6 +15,7 @@ export type Draft = {
   negative_prompt?: string | null
   public_image_url?: string | null
   public_image_error?: string | null
+  carousel_draft_ids?: number[]
   is_favorite?: boolean
   requires_review?: boolean
   created_at?: string

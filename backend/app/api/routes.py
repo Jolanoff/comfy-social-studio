@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 import shutil
 import tempfile
 from pathlib import Path
@@ -118,11 +119,14 @@ def update_draft(draft_id: int, update: ReviewUpdate, db: Session = Depends(get_
 
 @router.post("/schedule", response_model=DraftResponse)
 def schedule_post(request: ScheduledPostCreate, db: Session = Depends(get_db)):
-    draft = db.query(PostDraft).filter(PostDraft.id == request.draft_id).first()
+    draft_id = request.draft_id or (request.draft_ids[0] if request.draft_ids else None)
+    draft = db.query(PostDraft).filter(PostDraft.id == draft_id).first() if draft_id is not None else None
     if not draft:
         raise HTTPException(status_code=404, detail="Draft not found")
     if draft.requires_review:
         raise HTTPException(status_code=400, detail="Only approved images can be scheduled")
+    if request.scheduled_for.date() < datetime.utcnow().date():
+        raise HTTPException(status_code=400, detail="Cannot schedule a post in the past")
 
     if request.title is not None:
         draft.title = request.title
@@ -133,6 +137,23 @@ def schedule_post(request: ScheduledPostCreate, db: Session = Depends(get_db)):
     draft.target_platforms = json.dumps(request.target_platforms)
     draft.scheduled_for = request.scheduled_for
     draft.status = PostStatus.scheduled
+
+    if request.draft_ids:
+        draft_asset_ids: list[int] = []
+        for extra_id in request.draft_ids:
+            extra = db.query(PostDraft).filter(PostDraft.id == extra_id).first()
+            if not extra or extra.requires_review or not extra.asset:
+                raise HTTPException(status_code=400, detail="All carousel items must be approved drafts with assets")
+            draft_asset_ids.append(extra.asset_id)
+        payload_meta = {
+            "carousel_draft_ids": request.draft_ids,
+            "carousel_asset_ids": draft_asset_ids,
+        }
+        deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft.id).all()
+        for delivery in deliveries:
+            existing_payload = json.loads(delivery.payload_json or "{}")
+            existing_payload["carousel"] = payload_meta
+            delivery.payload_json = json.dumps(existing_payload)
 
     publishing_service.refresh_schedule(db, draft)
     db.commit()
@@ -433,4 +454,5 @@ def serialize_draft(draft: PostDraft):
         "selected_output": metadata.get("comfy", {}).get("selected_output") or metadata.get("selected_output"),
         "public_image_url": metadata.get("public_image", {}).get("link"),
         "public_image_error": metadata.get("public_image_error"),
+        "carousel_draft_ids": [delivery_meta.get("carousel", {}).get("carousel_draft_ids", []) for delivery_meta in [json.loads(delivery.payload_json or "{}") for delivery in draft.deliveries]][0] if draft.deliveries else [],
     }
