@@ -426,4 +426,6 @@ def serialize_draft(draft: PostDraft):
         "generation_reason": metadata.get("reason"),
         "downloaded_to": metadata.get("comfy", {}).get("downloaded_to") or metadata.get("downloaded_to"),
         "selected_output": metadata.get("comfy", {}).get("selected_output") or metadata.get("selected_output"),
+        "public_image_url": metadata.get("public_image", {}).get("link"),
+        "public_image_error": metadata.get("public_image_error"),
     }

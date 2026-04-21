@@ -173,8 +173,11 @@ class PublishingService:
         connector_cls = CONNECTOR_REGISTRY["instagram"]
         connector = connector_cls(token=connection.access_token)
         payload = connector.build_payload(content)
-        relative = draft.asset.file_path.replace(str(settings.asset_dir), "/assets").replace("\\", "/")
-        image_url = f"{settings.public_app_url.rstrip('/')}{relative}"
+        asset_metadata = json.loads(draft.asset.metadata_json or "{}") if draft.asset and draft.asset.metadata_json else {}
+        image_url = (asset_metadata.get("public_image") or {}).get("link")
+        if not image_url:
+            relative = draft.asset.file_path.replace(str(settings.asset_dir), "/assets").replace("\\", "/")
+            image_url = f"{settings.public_app_url.rstrip('/')}{relative}"
         container = await instagram_api_client.create_media_container(instagram_account_id, image_url, payload["caption_text"], connection.access_token)
         published = await instagram_api_client.publish_media_container(instagram_account_id, container["id"], connection.access_token)
         result = connector.publish(content)

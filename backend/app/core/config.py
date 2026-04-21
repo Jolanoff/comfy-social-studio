@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     instagram_redirect_uri: str | None = None
     instagram_scopes_raw: str = "instagram_business_basic,instagram_business_content_publish"
     instagram_state_secret: str = token_urlsafe(24)
+    imgur_client_id: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",

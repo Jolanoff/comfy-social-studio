@@ -13,6 +13,8 @@ export type Draft = {
   raw_prompt?: string | null
   enhanced_prompt?: string | null
   negative_prompt?: string | null
+  public_image_url?: string | null
+  public_image_error?: string | null
   is_favorite?: boolean
   requires_review?: boolean
   created_at?: string

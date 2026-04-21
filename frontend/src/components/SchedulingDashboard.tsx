@@ -289,6 +289,15 @@ export function SchedulingDashboard({
                       </div>
                     </div>
                   </div>
+                  <div className="mt-3 text-xs text-slate-400">
+                    {selectedDraft.public_image_url ? (
+                      <span>Public image ready for publishing.</span>
+                    ) : selectedDraft.public_image_error ? (
+                      <span className="text-amber-300">Public upload missing: {selectedDraft.public_image_error}</span>
+                    ) : (
+                      <span className="text-amber-300">No public image URL yet. Instagram publishing will fail until upload works.</span>
+                    )}
+                  </div>
                 </div>
               )}
 
