@@ -15,6 +15,7 @@ export function DraftCard({
   backendOrigin: string
   busy: boolean
   onApprove: (id: number) => void
+  onReject: (id: number) => void
   onDelete: (id: number) => void
   onToggleFavorite: (draft: Draft) => void
   onViewDetails: (draft: Draft) => void
@@ -46,7 +47,7 @@ export function DraftCard({
 
         <div className="absolute inset-x-3 bottom-3 flex translate-y-2 flex-wrap gap-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100">
           {!draft.requires_review && draft.status !== 'draft' ? (
-            <button onClick={() => onDelete(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-red-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-red-900/30 transition hover:bg-red-400 disabled:cursor-not-allowed disabled:opacity-50">Delete approved</button>
+            <button onClick={() => onReject(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-amber-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-amber-900/30 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50">Remove from approved</button>
           ) : (
             <button onClick={() => onApprove(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-emerald-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
           )}

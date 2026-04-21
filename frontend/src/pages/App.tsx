@@ -172,6 +172,19 @@ export function App() {
     }
   }
 
+  async function rejectApprovedDraft(id: number) {
+    try {
+      setBusy(true)
+      setError(null)
+      await patchDraft(id, { status: 'draft', requires_review: true, scheduled_for: null })
+      await loadDrafts({ silent: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove draft from approved')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function connectPlatform(platform: string) {
     try {
       setBusy(true)
@@ -513,13 +526,13 @@ export function App() {
             ) : visibleDrafts.length === 0 ? (
               <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">{activeView === 'favorites' ? 'No favorites yet. Mark an image as favorite and it will show up here.' : 'No drafts yet. Generate one and it’ll appear here automatically.'}</div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleDrafts.map((draft) => <DraftCard key={draft.id} draft={draft} backendOrigin={backendOrigin} busy={busy} onApprove={approveDraft} onDelete={requestDeleteDraft} onToggleFavorite={toggleFavorite} onViewDetails={setSelectedDraft} onSaveCharacter={saveCharacter} />)}</div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleDrafts.map((draft) => <DraftCard key={draft.id} draft={draft} backendOrigin={backendOrigin} busy={busy} onApprove={approveDraft} onReject={rejectApprovedDraft} onDelete={requestDeleteDraft} onToggleFavorite={toggleFavorite} onViewDetails={setSelectedDraft} onSaveCharacter={saveCharacter} />)}</div>
             )}
           </section>
         </div>
       </div>
 
-      {selectedDraft && <DraftDetailsModal draft={selectedDraft} backendOrigin={backendOrigin} busy={busy} onClose={() => setSelectedDraft(null)} onApprove={approveDraft} onToggleFavorite={toggleFavorite} onSaveCharacter={saveCharacter} onDelete={requestDeleteDraft} />}
+      {selectedDraft && <DraftDetailsModal draft={selectedDraft} backendOrigin={backendOrigin} busy={busy} onClose={() => setSelectedDraft(null)} onApprove={approveDraft} onReject={rejectApprovedDraft} onToggleFavorite={toggleFavorite} onSaveCharacter={saveCharacter} onDelete={requestDeleteDraft} />}
       {showThemeModal && <ThemeModal onSubmit={saveImportedTheme} onClose={() => setShowThemeModal(false)} />}
       {draftToSave && <SaveCharacterModal defaultName={draftToSave.title?.slice(0, 40)?.trim() || 'New character'} onSubmit={submitSaveCharacter} onClose={() => setDraftToSave(null)} />}
       {pendingDelete && <ConfirmModal title={pendingDelete.title} description={pendingDelete.description} onConfirm={confirmDelete} onClose={() => setPendingDelete(null)} />}
