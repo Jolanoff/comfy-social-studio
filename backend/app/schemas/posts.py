@@ -59,6 +59,7 @@ class PlatformConnectionResponse(BaseModel):
     account_handle: str | None = None
     last_synced_at: str | None = None
     message: str | None = None
+    source: str | None = None
 
 
 class PlatformTokenConnectRequest(BaseModel):

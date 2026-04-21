@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     instagram_redirect_uri: str | None = None
     instagram_scopes_raw: str = "instagram_business_basic,instagram_business_content_publish"
     instagram_state_secret: str = token_urlsafe(24)
+    instagram_access_token: str | None = None
+    instagram_account_id: str | None = None
+    instagram_account_label: str | None = None
+    instagram_account_handle: str | None = None
+    instagram_page_name: str | None = None
     cloudinary_cloud_name: str | None = None
     cloudinary_api_key: str | None = None
     cloudinary_api_secret: str | None = None

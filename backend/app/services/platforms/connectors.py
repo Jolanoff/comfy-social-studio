@@ -17,6 +17,7 @@ class ConnectionStatus:
     account_handle: str | None = None
     last_synced_at: str | None = None
     message: str | None = None
+    source: str | None = None
 
 
 @dataclass
@@ -99,13 +100,14 @@ class InstagramConnector(BaseConnector):
     display_name = "Instagram"
 
     def status(self) -> ConnectionStatus:
-        configured = bool(settings.instagram_client_id and settings.instagram_client_secret)
+        oauth_configured = bool(settings.instagram_client_id and settings.instagram_client_secret)
+        env_token_configured = bool(settings.instagram_access_token and settings.instagram_account_id)
         connected = bool(self.token)
-        if not configured:
+        if not oauth_configured and not env_token_configured:
             return ConnectionStatus(
                 platform=self.platform_name,
                 connected=False,
-                message="Instagram OAuth is not configured on the backend",
+                message="Instagram is not configured on the backend",
             )
         return ConnectionStatus(
             platform=self.platform_name,
@@ -114,6 +116,7 @@ class InstagramConnector(BaseConnector):
             account_handle="@connected.account" if connected else None,
             last_synced_at=datetime.utcnow().isoformat() if connected else None,
             message="Ready for scheduled publishing" if connected else "Connect Instagram to enable publishing",
+            source="env" if env_token_configured else "oauth",
         )
 
     def build_payload(self, content: PublishContent) -> dict:

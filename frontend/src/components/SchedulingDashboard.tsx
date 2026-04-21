@@ -74,6 +74,7 @@ export function SchedulingDashboard({
   onRunNow,
   busy,
   onConnectPlatformWithToken,
+  onRunAllScheduledNow,
 }: {
   approvedDrafts: Draft[]
   backendOrigin: string
@@ -84,6 +85,7 @@ export function SchedulingDashboard({
   onRunNow: () => void
   busy: boolean
   onConnectPlatformWithToken: (platform: string, payload: { access_token: string; account_label?: string; account_handle?: string; instagram_account_id?: string; page_name?: string }) => void
+  onRunAllScheduledNow: () => void
 }) {
   const [cursor, setCursor] = useState(() => new Date())
   const [selectedDraftId, setSelectedDraftId] = useState<number>(approvedDrafts[0]?.id ?? 0)
@@ -92,12 +94,6 @@ export function SchedulingDashboard({
   const [title, setTitle] = useState(approvedDrafts[0]?.title ?? '')
   const [hashtags, setHashtags] = useState(approvedDrafts[0]?.hashtags ?? '')
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['instagram'])
-  const [manualToken, setManualToken] = useState('')
-  const [manualAccountLabel, setManualAccountLabel] = useState('')
-  const [manualAccountHandle, setManualAccountHandle] = useState('')
-  const [manualInstagramAccountId, setManualInstagramAccountId] = useState('')
-  const [manualPageName, setManualPageName] = useState('')
-
   const scheduledDrafts = useMemo(() => approvedDrafts.filter((draft) => draft.scheduled_for), [approvedDrafts])
   const selectedDraft = approvedDrafts.find((draft) => draft.id === selectedDraftId) ?? approvedDrafts[0] ?? null
   const calendarDays = useMemo(() => buildCalendarDays(cursor), [cursor])
@@ -175,7 +171,10 @@ export function SchedulingDashboard({
               <h3 className="text-lg font-semibold text-slate-100">Scheduled queue</h3>
               <p className="text-sm text-slate-400">Preview what will publish next.</p>
             </div>
-            <button onClick={onRunNow} disabled={busy} className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50">Run due posts now</button>
+            <div className="flex gap-2">
+              <button onClick={onRunNow} disabled={busy} className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50">Run due posts now</button>
+              <button onClick={onRunAllScheduledNow} disabled={busy} className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 text-sm font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/20 disabled:cursor-not-allowed disabled:opacity-50">Publish all scheduled now</button>
+            </div>
           </div>
           {scheduledDrafts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-800 p-4 text-sm text-slate-400">No scheduled posts yet. Pick an approved image and drop it into a slot.</div>
@@ -213,30 +212,6 @@ export function SchedulingDashboard({
             <h2 className="text-lg font-semibold text-slate-100">Platform connectors</h2>
             <p className="mt-1 text-sm text-slate-400">Instagram first, but the connector layer is ready for more channels.</p>
           </div>
-          <div className="mb-4 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-            <div className="mb-2 text-sm font-semibold text-slate-100">Manual Instagram token</div>
-            <p className="mb-3 text-xs text-slate-400">If you already have a Meta access token, paste it here instead of using OAuth connect.</p>
-            <div className="space-y-2">
-              <input value={manualToken} onChange={(event) => setManualToken(event.target.value)} placeholder="Access token" className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-fuchsia-400" />
-              <input value={manualAccountLabel} onChange={(event) => setManualAccountLabel(event.target.value)} placeholder="Account label, optional" className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-fuchsia-400" />
-              <input value={manualAccountHandle} onChange={(event) => setManualAccountHandle(event.target.value)} placeholder="@username, optional" className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-fuchsia-400" />
-              <input value={manualInstagramAccountId} onChange={(event) => setManualInstagramAccountId(event.target.value)} placeholder="Instagram business account ID, recommended" className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-fuchsia-400" />
-              <input value={manualPageName} onChange={(event) => setManualPageName(event.target.value)} placeholder="Facebook page name, optional" className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-fuchsia-400" />
-              <button
-                onClick={() => onConnectPlatformWithToken('instagram', {
-                  access_token: manualToken,
-                  account_label: manualAccountLabel || undefined,
-                  account_handle: manualAccountHandle || undefined,
-                  instagram_account_id: manualInstagramAccountId || undefined,
-                  page_name: manualPageName || undefined,
-                })}
-                disabled={busy || !manualToken.trim()}
-                className="w-full rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Save token directly
-              </button>
-            </div>
-          </div>
           <div className="space-y-3">
             {platforms.map((platform) => (
               <div key={platform.platform} className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
@@ -244,6 +219,7 @@ export function SchedulingDashboard({
                   <div>
                     <div className="text-sm font-semibold capitalize text-slate-100">{platform.platform}</div>
                     <div className="mt-1 text-xs text-slate-400">{platform.account_handle || platform.message || 'Not connected yet'}</div>
+                    {platform.source && <div className="mt-1 text-[10px] uppercase tracking-[0.18em] text-slate-500">Source: {platform.source}</div>}
                   </div>
                   <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${platform.connected ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border border-slate-700 bg-slate-900 text-slate-300'}`}>{platform.connected ? 'Connected' : 'Offline'}</span>
                 </div>

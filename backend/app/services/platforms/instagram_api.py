@@ -91,8 +91,7 @@ class InstagramApiClient:
                     "access_token": access_token,
                 },
             )
-            response.raise_for_status()
-            return response.json()
+            return self._parse_response(response)
 
     async def publish_media_container(self, instagram_account_id: str, creation_id: str, access_token: str) -> dict:
         async with httpx.AsyncClient(timeout=30) as client:
@@ -103,8 +102,25 @@ class InstagramApiClient:
                     "access_token": access_token,
                 },
             )
+            return self._parse_response(response)
+
+    def _parse_response(self, response: httpx.Response) -> dict:
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {"raw": response.text}
+
+        if response.is_error:
+            error = payload.get("error") if isinstance(payload, dict) else None
+            if error:
+                message = error.get("message") or "Instagram API request failed"
+                code = error.get("code")
+                subcode = error.get("error_subcode")
+                trace = error.get("fbtrace_id")
+                details = ", ".join(str(part) for part in [f"code={code}" if code else None, f"subcode={subcode}" if subcode else None, f"trace={trace}" if trace else None] if part)
+                raise InstagramOAuthError(f"{message}{f' ({details})' if details else ''}")
             response.raise_for_status()
-            return response.json()
+        return payload
 
 
 instagram_api_client = InstagramApiClient()

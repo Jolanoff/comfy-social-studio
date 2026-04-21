@@ -28,6 +28,7 @@ export type PlatformConnection = {
   account_handle?: string | null
   last_synced_at?: string | null
   message?: string | null
+  source?: string | null
 }
 
 export type SavedCharacter = {

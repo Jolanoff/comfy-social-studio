@@ -208,6 +208,11 @@ def run_due_schedule(db: Session = Depends(get_db)):
     return {"published": publishing_service.publish_due_drafts(db)}
 
 
+@router.post("/schedule/run-all-today", response_model=ScheduleRunResponse)
+def run_all_scheduled_now(db: Session = Depends(get_db)):
+    return {"published": publishing_service.publish_due_drafts(db, include_all_scheduled=True)}
+
+
 @router.post("/characters")
 def create_saved_character(request: SavedCharacterCreate, db: Session = Depends(get_db)):
     if request.draft_id is not None:

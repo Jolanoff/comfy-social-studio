@@ -15,6 +15,35 @@ from app.services.platforms.instagram_api import InstagramOAuthError, instagram_
 
 
 class PublishingService:
+    def _ensure_env_instagram_connection(self, db: Session) -> PlatformConnection | None:
+        if not settings.instagram_access_token or not settings.instagram_account_id:
+            return None
+
+        connection = db.query(PlatformConnection).filter(PlatformConnection.platform == "instagram").first()
+        if connection is None:
+            connection = PlatformConnection(platform="instagram")
+            db.add(connection)
+
+        metadata: dict = {}
+        if connection.metadata_json:
+            try:
+                metadata = json.loads(connection.metadata_json)
+            except json.JSONDecodeError:
+                metadata = {}
+        metadata["instagram_account_id"] = settings.instagram_account_id
+        if settings.instagram_page_name:
+            metadata["page_name"] = settings.instagram_page_name
+        metadata["mode"] = "env_token"
+
+        connection.access_token = settings.instagram_access_token
+        connection.account_label = settings.instagram_account_label or connection.account_label or "Instagram account"
+        connection.account_handle = settings.instagram_account_handle or connection.account_handle
+        connection.metadata_json = json.dumps(metadata)
+        connection.is_active = True
+        db.commit()
+        db.refresh(connection)
+        return connection
+
     def _build_state(self) -> str:
         timestamp = str(int(datetime.utcnow().timestamp()))
         digest = hmac.new(settings.instagram_state_secret.encode(), timestamp.encode(), hashlib.sha256).hexdigest()
@@ -33,6 +62,8 @@ class PublishingService:
         return instagram_api_client.build_authorize_url(state)
 
     def connector_status(self, db: Session, platform: str) -> dict:
+        if platform == "instagram":
+            self._ensure_env_instagram_connection(db)
         connection = db.query(PlatformConnection).filter(PlatformConnection.platform == platform).first()
         connector_cls = CONNECTOR_REGISTRY.get(platform)
         if connector_cls is None:
@@ -151,6 +182,8 @@ class PublishingService:
         return self.connector_status(db, "instagram")
 
     def disconnect_platform(self, db: Session, platform: str) -> dict:
+        if platform == "instagram" and settings.instagram_access_token and settings.instagram_account_id:
+            raise ValueError("Instagram is configured from backend env, remove the env values to disconnect it")
         connector_cls = CONNECTOR_REGISTRY.get(platform)
         if connector_cls is None:
             raise ValueError(f"Unsupported platform: {platform}")
@@ -185,15 +218,17 @@ class PublishingService:
         result.details = {**(result.details or {}), "container": container, "publish": published, "image_url": image_url}
         return result, result.permalink
 
-    def publish_due_drafts(self, db: Session, now: datetime | None = None) -> list[dict]:
+    def publish_due_drafts(self, db: Session, now: datetime | None = None, include_all_scheduled: bool = False) -> list[dict]:
         current_time = now or datetime.utcnow()
-        due_deliveries = (
+        self._ensure_env_instagram_connection(db)
+        due_query = (
             db.query(PlatformDelivery)
             .filter(PlatformDelivery.status.in_(["scheduled", "queued"]))
             .filter(PlatformDelivery.scheduled_for.is_not(None))
-            .filter(PlatformDelivery.scheduled_for <= current_time)
-            .all()
         )
+        if not include_all_scheduled:
+            due_query = due_query.filter(PlatformDelivery.scheduled_for <= current_time)
+        due_deliveries = due_query.all()
         results: list[dict] = []
 
         for delivery in due_deliveries:
@@ -244,6 +279,7 @@ class PublishingService:
                     "platform": delivery.platform,
                     "status": result.status,
                     "permalink": permalink,
+                    "details": result.details,
                 }
             )
 
