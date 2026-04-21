@@ -221,7 +221,7 @@ export function App() {
       })
       if (!res.ok) throw new Error(`Connect failed with ${res.status}`)
       const data = await res.json()
-      if (platform === 'instagram' && data?.message) {
+      if ((platform === 'instagram' || platform === 'x') && data?.message) {
         window.open(data.message, '_blank', 'noopener,noreferrer,width=720,height=820')
       }
       await loadPlatforms()
