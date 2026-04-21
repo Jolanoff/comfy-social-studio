@@ -75,20 +75,21 @@ Use the dashboard's platform connector panel to paste:
 
 This stores the token in the existing platform connection model and lets scheduled publishing use it directly.
 
-### Temporary Imgur public image upload
-For local-only setups where generated images are not publicly reachable, you can use Imgur as a temporary public image host.
+### Cloudinary public image upload
+For local-only setups where generated images are not publicly reachable, you can upload generated images to Cloudinary and use the returned public URL for Instagram publishing.
 
 Add this backend environment variable:
 
 ```env
-IMGUR_CLIENT_ID=...
+CLOUDINARY_CLOUD_NAME=...
+CLOUDINARY_API_KEY=...
+CLOUDINARY_API_SECRET=...
 ```
 
-When set, newly generated images are uploaded to Imgur automatically and the returned public URL is used for Instagram publishing.
+When set, newly generated images are uploaded to Cloudinary automatically and the returned public URL is used for Instagram publishing.
 
 Notes:
-- This is a temporary testing path, not ideal long-term infrastructure.
-- Existing drafts created before adding `IMGUR_CLIENT_ID` will not automatically get public URLs unless regenerated.
+- Existing drafts created before adding the Cloudinary credentials will not automatically get public URLs unless regenerated.
 
 ## Run locally
 

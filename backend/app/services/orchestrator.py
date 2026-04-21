@@ -68,7 +68,7 @@ class GenerationOrchestrator:
         }
 
         try:
-            metadata["public_image"] = await public_image_store.upload_imgur(generated_path)
+            metadata["public_image"] = await public_image_store.upload_cloudinary(generated_path)
         except PublicImageUploadError as exc:
             metadata["public_image_error"] = str(exc)
 
