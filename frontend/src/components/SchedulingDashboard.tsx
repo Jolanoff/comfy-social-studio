@@ -66,6 +66,14 @@ function formatSlotTime(iso: string | null | undefined) {
   }).format(new Date(iso))
 }
 
+function localDateKey(dateLike: Date | string) {
+  const date = typeof dateLike === 'string' ? new Date(dateLike) : dateLike
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 function splitTags(hashtags: string) {
   return hashtags
     .split(/\s+/)
@@ -142,7 +150,7 @@ export function SchedulingDashboard({
     const map = new Map<string, Draft[]>()
     for (const draft of scheduledDrafts) {
       if (!draft.scheduled_for) continue
-      const key = new Date(draft.scheduled_for).toISOString().slice(0, 10)
+      const key = localDateKey(draft.scheduled_for)
       map.set(key, [...(map.get(key) ?? []), draft])
     }
     return map
@@ -173,9 +181,10 @@ export function SchedulingDashboard({
       const base = date < new Date(today.getFullYear(), today.getMonth(), today.getDate()) ? today : date
       const next = new Date(base)
       next.setHours(12, 0, 0, 0)
-      const offset = next.getTimezoneOffset()
-      const local = new Date(next.getTime() - offset * 60000)
-      setScheduledFor(local.toISOString().slice(0, 16))
+      const year = next.getFullYear()
+      const month = String(next.getMonth() + 1).padStart(2, '0')
+      const day = String(next.getDate()).padStart(2, '0')
+      setScheduledFor(`${year}-${month}-${day}T12:00`)
     }
     setShowScheduleModal(true)
   }
@@ -221,7 +230,7 @@ export function SchedulingDashboard({
 
           <div className="grid grid-cols-7 gap-2">
             {calendarDays.map(({ key, date, inMonth }) => {
-              const dateKey = date.toISOString().slice(0, 10)
+              const dateKey = localDateKey(date)
               const items = draftsByDate.get(dateKey) ?? []
               const isPast = date < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
               return (
@@ -296,6 +305,7 @@ export function SchedulingDashboard({
                         <div className="mt-2 flex flex-wrap gap-1">
                           {splitTags(draft.hashtags).slice(0, 4).map((tag) => <span key={tag} className="rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] text-sky-100">{tag}</span>)}
                         </div>
+                        {draft.delivery_error_message && <div className="mt-2 rounded-xl border border-red-500/30 bg-red-500/10 px-2 py-2 text-[11px] text-red-200">{draft.delivery_error_message}</div>}
                         {draft.carousel_draft_ids && draft.carousel_draft_ids.length > 1 && <div className="mt-2 text-[11px] text-fuchsia-300">Carousel with {draft.carousel_draft_ids.length} images</div>}
                         <div className="mt-3 flex justify-end gap-2">
                           <button onClick={() => loadDraftIntoForm(draft)} className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 text-xs font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/20">Edit</button>

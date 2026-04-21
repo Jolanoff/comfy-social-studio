@@ -280,24 +280,28 @@ class PublishingService:
             due_query = due_query.filter(PlatformDelivery.scheduled_for <= current_time)
         due_deliveries = due_query.all()
         results: list[dict] = []
+        failures: list[dict] = []
 
         for delivery in due_deliveries:
             draft = db.query(PostDraft).filter(PostDraft.id == delivery.draft_id).first()
             if not draft or not draft.asset:
                 delivery.status = "failed"
                 delivery.error_message = "Draft or asset missing"
+                failures.append({"draft_id": delivery.draft_id, "platform": delivery.platform, "error_message": delivery.error_message})
                 continue
 
             connection = db.query(PlatformConnection).filter(PlatformConnection.platform == delivery.platform).first()
             if not connection or not connection.is_active:
                 delivery.status = "failed"
                 delivery.error_message = f"{delivery.platform} not connected"
+                failures.append({"draft_id": delivery.draft_id, "platform": delivery.platform, "error_message": delivery.error_message})
                 continue
 
             connector_cls = CONNECTOR_REGISTRY.get(delivery.platform)
             if connector_cls is None:
                 delivery.status = "failed"
                 delivery.error_message = f"Unsupported platform: {delivery.platform}"
+                failures.append({"draft_id": delivery.draft_id, "platform": delivery.platform, "error_message": delivery.error_message})
                 continue
 
             content = PublishContent(
@@ -331,6 +335,7 @@ class PublishingService:
                 delivery.status = "failed"
                 delivery.error_message = str(exc)
                 draft.status = PostStatus.failed
+                failures.append({"draft_id": draft.id, "platform": delivery.platform, "error_message": delivery.error_message})
                 continue
 
             delivery.status = result.status
@@ -350,7 +355,7 @@ class PublishingService:
             draft.status = PostStatus.published if all(status == "published" for status in sibling_statuses + [result.status]) else PostStatus.generated
 
         db.commit()
-        return results
+        return {"published": results, "failed": failures}
 
     def refresh_schedule(self, db: Session, draft: PostDraft) -> None:
         targets = json.loads(draft.target_platforms or "[]")

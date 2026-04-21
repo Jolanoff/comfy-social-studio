@@ -288,12 +288,12 @@ def disconnect_platform(platform: str, db: Session = Depends(get_db)):
 
 @router.post("/schedule/run", response_model=ScheduleRunResponse)
 def run_due_schedule(db: Session = Depends(get_db)):
-    return {"published": publishing_service.publish_due_drafts(db)}
+    return publishing_service.publish_due_drafts(db)
 
 
 @router.post("/schedule/run-all-today", response_model=ScheduleRunResponse)
 def run_all_scheduled_now(db: Session = Depends(get_db)):
-    return {"published": publishing_service.publish_due_drafts(db, include_all_scheduled=True)}
+    return publishing_service.publish_due_drafts(db, include_all_scheduled=True)
 
 
 @router.post("/characters")

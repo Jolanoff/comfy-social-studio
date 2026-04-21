@@ -73,6 +73,7 @@ class PlatformTokenConnectRequest(BaseModel):
 
 class ScheduleRunResponse(BaseModel):
     published: list[dict[str, Any]]
+    failed: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ReviewUpdate(BaseModel):

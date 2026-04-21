@@ -272,8 +272,10 @@ export function App() {
       const data = await res.json()
       if (!res.ok) throw new Error(data?.detail || `Publishing failed with ${res.status}`)
       await loadDrafts({ silent: true })
-      if (!data?.published?.length) {
-        setError('Nothing published. If a scheduled post now shows failed, the backend caught the real publish error.')
+      if (data?.failed?.length) {
+        setError(data.failed.map((item: { draft_id?: number; platform?: string; error_message?: string }) => `Draft ${item.draft_id || '?'} ${item.platform || ''}: ${item.error_message || 'Unknown publish error'}`).join(' | '))
+      } else if (!data?.published?.length) {
+        setError('No due scheduled posts were ready to publish.')
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to run scheduled publishing')
@@ -293,8 +295,10 @@ export function App() {
       const data = await res.json()
       if (!res.ok) throw new Error(data?.detail || `Publishing failed with ${res.status}`)
       await loadDrafts({ silent: true })
-      if (!data?.published?.length) {
-        setError('Nothing published. If a scheduled post now shows failed, the backend caught the real publish error.')
+      if (data?.failed?.length) {
+        setError(data.failed.map((item: { draft_id?: number; platform?: string; error_message?: string }) => `Draft ${item.draft_id || '?'} ${item.platform || ''}: ${item.error_message || 'Unknown publish error'}`).join(' | '))
+      } else if (!data?.published?.length) {
+        setError('No scheduled posts were available to publish.')
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to publish scheduled posts instantly')
