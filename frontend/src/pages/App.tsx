@@ -5,9 +5,10 @@ import { DraftDetailsModal } from '../components/DraftDetailsModal'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { SaveCharacterModal } from '../components/SaveCharacterModal'
 import { ThemeModal } from '../components/ThemeModal'
+import { SchedulingDashboard } from '../components/SchedulingDashboard'
 import { API_BASE, API_HEADERS } from '../lib/api'
 import { applyThemePrompt, buildThemeId, loadThemes, saveThemes, stripThemePrompt, type PromptTheme } from '../lib/themes'
-import type { ActiveView, Draft, SavedCharacter } from '../lib/types'
+import type { ActiveView, Draft, PlatformConnection, SavedCharacter } from '../lib/types'
 import { defaultNegative, loadStoredPrompts } from '../lib/utils'
 
 type PendingDelete =
@@ -22,6 +23,7 @@ export function App() {
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [favorites, setFavorites] = useState<Draft[]>([])
   const [characters, setCharacters] = useState<SavedCharacter[]>([])
+  const [platforms, setPlatforms] = useState<PlatformConnection[]>([])
   const [themes, setThemes] = useState<PromptTheme[]>(() => loadThemes())
   const [selectedThemeId, setSelectedThemeId] = useState(stored.selectedThemeId)
   const [rawPrompt, setRawPrompt] = useState(stored.rawPrompt)
@@ -57,6 +59,12 @@ export function App() {
     setCharacters(await res.json())
   }
 
+  async function loadPlatforms() {
+    const res = await fetch(`${API_BASE}/platforms`, { headers: API_HEADERS })
+    if (!res.ok) throw new Error(`Platforms returned ${res.status}`)
+    setPlatforms(await res.json())
+  }
+
   async function loadDrafts(opts?: { silent?: boolean }) {
     try {
       setError(null)
@@ -71,7 +79,7 @@ export function App() {
       setDrafts(draftData)
       setFavorites(await favoriteRes.json())
       if (selectedDraft) setSelectedDraft(draftData.find((draft: Draft) => draft.id === selectedDraft.id) || null)
-      await loadCharacters()
+      await Promise.all([loadCharacters(), loadPlatforms()])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch drafts')
     } finally {
@@ -159,6 +167,141 @@ export function App() {
       await loadDrafts({ silent: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to approve draft')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function rejectApprovedDraft(id: number) {
+    try {
+      setBusy(true)
+      setError(null)
+      await patchDraft(id, { status: 'draft', requires_review: true, scheduled_for: null })
+      await loadDrafts({ silent: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove draft from approved')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function connectPlatform(platform: string) {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/platforms/${platform}/connect`, {
+        method: 'POST',
+        headers: API_HEADERS,
+      })
+      if (!res.ok) throw new Error(`Connect failed with ${res.status}`)
+      const data = await res.json()
+      if (platform === 'instagram' && data?.message) {
+        window.open(data.message, '_blank', 'noopener,noreferrer,width=720,height=820')
+      }
+      await loadPlatforms()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to connect platform')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function disconnectPlatform(platform: string) {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/platforms/${platform}/connect`, {
+        method: 'DELETE',
+        headers: API_HEADERS,
+      })
+      if (!res.ok) throw new Error(`Disconnect failed with ${res.status}`)
+      await loadPlatforms()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to disconnect platform')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function scheduleDraft(draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[]; draft_ids?: number[] }) {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/schedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...API_HEADERS },
+        body: JSON.stringify({ draft_id: draftId, ...payload }),
+      })
+      if (!res.ok) throw new Error(`Scheduling failed with ${res.status}`)
+      await loadDrafts({ silent: true })
+      setActiveView('schedule')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to schedule post')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function updateScheduledDraft(draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[]; draft_ids?: number[] }) {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/schedule/${draftId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...API_HEADERS },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) throw new Error(`Update scheduling failed with ${res.status}`)
+      await loadDrafts({ silent: true })
+      setActiveView('schedule')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update scheduled post')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function runScheduleNow() {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/schedule/run`, {
+        method: 'POST',
+        headers: API_HEADERS,
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.detail || `Publishing failed with ${res.status}`)
+      await loadDrafts({ silent: true })
+      if (data?.failed?.length) {
+        setError(data.failed.map((item: { draft_id?: number; platform?: string; error_message?: string }) => `Draft ${item.draft_id || '?'} ${item.platform || ''}: ${item.error_message || 'Unknown publish error'}`).join(' | '))
+      } else if (!data?.published?.length) {
+        setError('No due scheduled posts were ready to publish.')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to run scheduled publishing')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function runAllScheduledNow() {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/schedule/run-all-today`, {
+        method: 'POST',
+        headers: API_HEADERS,
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.detail || `Publishing failed with ${res.status}`)
+      await loadDrafts({ silent: true })
+      if (data?.failed?.length) {
+        setError(data.failed.map((item: { draft_id?: number; platform?: string; error_message?: string }) => `Draft ${item.draft_id || '?'} ${item.platform || ''}: ${item.error_message || 'Unknown publish error'}`).join(' | '))
+      } else if (!data?.published?.length) {
+        setError('No scheduled posts were available to publish.')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to publish scheduled posts instantly')
     } finally {
       setBusy(false)
     }
@@ -320,6 +463,7 @@ export function App() {
     }
   }
 
+  const approvedDrafts = drafts.filter((draft) => draft.requires_review === false)
   const visibleDrafts = activeView === 'favorites' ? favorites : drafts
 
   return (
@@ -334,14 +478,15 @@ export function App() {
             <button onClick={() => setActiveView('gallery')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'gallery' ? 'bg-indigo-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Gallery ({drafts.length})</button>
             <button onClick={() => setActiveView('favorites')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'favorites' ? 'bg-amber-500 text-slate-950' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Favorites ({favorites.length})</button>
             <button onClick={() => setActiveView('characters')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'characters' ? 'bg-sky-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Saved characters ({characters.length})</button>
+            <button onClick={() => setActiveView('schedule')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'schedule' ? 'bg-fuchsia-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Schedule ({approvedDrafts.length})</button>
             <button onClick={() => loadDrafts({ silent: true })} disabled={busy || refreshing} className="inline-flex items-center justify-center rounded-2xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50">{refreshing ? 'Refreshing…' : 'Refresh'}</button>
           </div>
         </div>
 
         {error && <div className="rounded-2xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-sm text-red-200"><span className="font-semibold">Something broke:</span> {error}</div>}
 
-        <div className="grid gap-6 lg:grid-cols-[420px_minmax(0,1fr)]">
-          <section className="rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 backdrop-blur lg:sticky lg:top-4 lg:h-fit">
+        <div className={`grid gap-6 ${activeView === 'schedule' ? '' : 'lg:grid-cols-[420px_minmax(0,1fr)]'}`}>
+          {activeView !== 'schedule' && <section className="rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 backdrop-blur lg:sticky lg:top-4 lg:h-fit">
             <div className="mb-5 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold">Create draft</h2>
@@ -371,7 +516,7 @@ export function App() {
                 <button onClick={requestDeleteAllDrafts} disabled={busy || drafts.length === 0} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Clear all</button>
               </div>
             </div>
-          </section>
+          </section>}
 
           <section className="space-y-5">
             {activeView === 'characters' && (
@@ -390,18 +535,32 @@ export function App() {
               </div>
             )}
 
-            {activeView === 'characters' ? (
+            {activeView === 'schedule' ? (
+              <SchedulingDashboard
+                approvedDrafts={approvedDrafts}
+                backendOrigin={backendOrigin}
+                platforms={platforms}
+                onConnectPlatform={connectPlatform}
+                onDisconnectPlatform={disconnectPlatform}
+                onSchedule={scheduleDraft}
+                onUpdateSchedule={updateScheduledDraft}
+                onRunNow={runScheduleNow}
+                onRunAllScheduledNow={runAllScheduledNow}
+                onDeleteScheduledDraft={requestDeleteDraft}
+                busy={busy}
+              />
+            ) : activeView === 'characters' ? (
               characters.length === 0 ? <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">No saved characters yet. Save one from a draft you like or create one manually above.</div> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{characters.map((character) => <CharacterCard key={character.id} character={character} backendOrigin={backendOrigin} onUse={applyCharacter} onDelete={requestDeleteCharacter} onUploadImage={uploadCharacterImage} />)}</div>
             ) : visibleDrafts.length === 0 ? (
               <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">{activeView === 'favorites' ? 'No favorites yet. Mark an image as favorite and it will show up here.' : 'No drafts yet. Generate one and it’ll appear here automatically.'}</div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleDrafts.map((draft) => <DraftCard key={draft.id} draft={draft} backendOrigin={backendOrigin} busy={busy} onApprove={approveDraft} onDelete={requestDeleteDraft} onToggleFavorite={toggleFavorite} onViewDetails={setSelectedDraft} onSaveCharacter={saveCharacter} />)}</div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visibleDrafts.map((draft) => <DraftCard key={draft.id} draft={draft} backendOrigin={backendOrigin} busy={busy} onApprove={approveDraft} onReject={rejectApprovedDraft} onDelete={requestDeleteDraft} onToggleFavorite={toggleFavorite} onViewDetails={setSelectedDraft} onSaveCharacter={saveCharacter} />)}</div>
             )}
           </section>
         </div>
       </div>
 
-      {selectedDraft && <DraftDetailsModal draft={selectedDraft} backendOrigin={backendOrigin} busy={busy} onClose={() => setSelectedDraft(null)} onApprove={approveDraft} onToggleFavorite={toggleFavorite} onSaveCharacter={saveCharacter} onDelete={requestDeleteDraft} />}
+      {selectedDraft && <DraftDetailsModal draft={selectedDraft} backendOrigin={backendOrigin} busy={busy} onClose={() => setSelectedDraft(null)} onApprove={approveDraft} onReject={rejectApprovedDraft} onToggleFavorite={toggleFavorite} onSaveCharacter={saveCharacter} onDelete={requestDeleteDraft} />}
       {showThemeModal && <ThemeModal onSubmit={saveImportedTheme} onClose={() => setShowThemeModal(false)} />}
       {draftToSave && <SaveCharacterModal defaultName={draftToSave.title?.slice(0, 40)?.trim() || 'New character'} onSubmit={submitSaveCharacter} onClose={() => setDraftToSave(null)} />}
       {pendingDelete && <ConfirmModal title={pendingDelete.title} description={pendingDelete.description} onConfirm={confirmDelete} onClose={() => setPendingDelete(null)} />}

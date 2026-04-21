@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -41,6 +41,39 @@ class DraftResponse(BaseModel):
     status: str
     target_platforms: list[str]
     scheduled_for: datetime | None
+
+
+class ScheduledPostCreate(BaseModel):
+    draft_id: int | None = None
+    draft_ids: list[int] = Field(default_factory=list)
+    title: str | None = None
+    caption: str | None = None
+    hashtags: str | None = None
+    scheduled_for: datetime = Field(...)
+    target_platforms: list[str] = Field(default_factory=lambda: ["instagram"])
+
+
+class PlatformConnectionResponse(BaseModel):
+    platform: str
+    connected: bool
+    account_label: str | None = None
+    account_handle: str | None = None
+    last_synced_at: str | None = None
+    message: str | None = None
+    source: str | None = None
+
+
+class PlatformTokenConnectRequest(BaseModel):
+    access_token: str = Field(..., min_length=10)
+    account_label: str | None = None
+    account_handle: str | None = None
+    instagram_account_id: str | None = None
+    page_name: str | None = None
+
+
+class ScheduleRunResponse(BaseModel):
+    published: list[dict[str, Any]]
+    failed: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ReviewUpdate(BaseModel):

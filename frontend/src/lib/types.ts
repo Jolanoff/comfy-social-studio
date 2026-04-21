@@ -13,9 +13,24 @@ export type Draft = {
   raw_prompt?: string | null
   enhanced_prompt?: string | null
   negative_prompt?: string | null
+  public_image_url?: string | null
+  public_image_error?: string | null
+  delivery_error_message?: string | null
+  carousel_draft_ids?: number[]
   is_favorite?: boolean
   requires_review?: boolean
   created_at?: string
+  updated_at?: string
+}
+
+export type PlatformConnection = {
+  platform: string
+  connected: boolean
+  account_label?: string | null
+  account_handle?: string | null
+  last_synced_at?: string | null
+  message?: string | null
+  source?: string | null
 }
 
 export type SavedCharacter = {
@@ -35,4 +50,4 @@ export type PersistedPromptState = {
   negativePrompt: string
 }
 
-export type ActiveView = 'gallery' | 'favorites' | 'characters'
+export type ActiveView = 'gallery' | 'favorites' | 'characters' | 'schedule'

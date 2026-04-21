@@ -43,9 +43,53 @@ User / UI
 - `tests/` unit tests
 - `docker/` compose setup
 
-## Current mode
-This build is **draft only**.
-It prepares platform-ready draft payloads and scheduling metadata, but does not publish externally yet.
+## Publishing mode
+This build now supports a real Instagram publishing path when OAuth is configured.
+Other platforms still use modular connector placeholders so X and TikTok can be added next without restructuring.
+
+### Instagram setup
+Add these backend environment variables:
+
+```env
+PUBLIC_APP_URL=https://your-public-backend-url
+INSTAGRAM_CLIENT_ID=...
+INSTAGRAM_CLIENT_SECRET=...
+INSTAGRAM_REDIRECT_URI=https://your-public-backend-url/api/platforms/instagram/callback
+INSTAGRAM_SCOPES_RAW=instagram_business_basic,instagram_business_content_publish
+```
+
+Notes:
+- The backend must be publicly reachable so Instagram can hit the OAuth callback.
+- Published images must also be reachable by Instagram, so `PUBLIC_APP_URL` must serve `/assets/...` externally.
+- Use an Instagram Business or Creator account linked to a Facebook Page.
+
+### Manual access token setup
+If you already have a working Meta access token and do not want to finish OAuth app setup yet, the scheduling dashboard now supports a manual Instagram token path.
+
+Use the dashboard's platform connector panel to paste:
+- access token
+- optional account label
+- optional account handle
+- Instagram business account ID, recommended
+- optional Facebook page name
+
+This stores the token in the existing platform connection model and lets scheduled publishing use it directly.
+
+### Cloudinary public image upload
+For local-only setups where generated images are not publicly reachable, you can upload generated images to Cloudinary and use the returned public URL for Instagram publishing.
+
+Add this backend environment variable:
+
+```env
+CLOUDINARY_CLOUD_NAME=...
+CLOUDINARY_API_KEY=...
+CLOUDINARY_API_SECRET=...
+```
+
+When set, newly generated images are uploaded to Cloudinary automatically and the returned public URL is used for Instagram publishing.
+
+Notes:
+- Existing drafts created before adding the Cloudinary credentials will not automatically get public URLs unless regenerated.
 
 ## Run locally
 

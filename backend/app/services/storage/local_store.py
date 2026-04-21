@@ -1,8 +1,10 @@
 import json
 import shutil
+import asyncio
 from pathlib import Path
 
 from app.core.config import settings
+from app.services.storage.public_image_store import public_image_store
 
 
 class LocalAssetStore:
@@ -37,6 +39,14 @@ class LocalAssetStore:
             download_path = Path(downloaded_to)
             if download_path.exists():
                 download_path.unlink()
+
+        public_image = metadata.get("public_image") or {}
+        public_id = public_image.get("public_id")
+        if public_id:
+            try:
+                asyncio.run(public_image_store.delete_cloudinary(public_id))
+            except RuntimeError:
+                pass
 
         if asset_dir and asset_dir.exists() and asset_dir.is_dir():
             shutil.rmtree(asset_dir, ignore_errors=True)

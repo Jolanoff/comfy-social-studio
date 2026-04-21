@@ -15,6 +15,7 @@ export function DraftCard({
   backendOrigin: string
   busy: boolean
   onApprove: (id: number) => void
+  onReject: (id: number) => void
   onDelete: (id: number) => void
   onToggleFavorite: (draft: Draft) => void
   onViewDetails: (draft: Draft) => void
@@ -45,7 +46,11 @@ export function DraftCard({
         </div>
 
         <div className="absolute inset-x-3 bottom-3 flex translate-y-2 flex-wrap gap-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100">
-          <button onClick={() => onApprove(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-emerald-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
+          {!draft.requires_review && draft.status !== 'draft' ? (
+            <button onClick={() => onReject(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-amber-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-amber-900/30 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50">Remove from approved</button>
+          ) : (
+            <button onClick={() => onApprove(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-emerald-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
+          )}
           <button onClick={() => onDelete(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-red-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-red-900/30 transition hover:bg-red-400 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
           <button onClick={() => onViewDetails(draft)} className="pointer-events-auto rounded-xl bg-slate-100/90 px-3 py-2 text-xs font-semibold text-slate-900 shadow-lg transition hover:bg-white">View details</button>
         </div>
@@ -73,6 +78,8 @@ export function DraftCard({
           </div>
         </div>
 
+        {draft.public_image_error && <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">Cloudinary: {draft.public_image_error}</div>}
+        {draft.delivery_error_message && <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">Publish error: {draft.delivery_error_message}</div>}
         <button onClick={() => onSaveCharacter(draft)} className="w-full rounded-2xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/20">Save character</button>
       </div>
     </article>
