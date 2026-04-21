@@ -46,10 +46,6 @@ async def create_draft(request: GenerateRequest, db: Session = Depends(get_db)):
 
 @router.post("/drafts/upload", response_model=DraftResponse)
 async def upload_draft(
-    title: str,
-    caption: str = "",
-    hashtags: str = "",
-    target_platforms: str = '["instagram"]',
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
@@ -64,7 +60,8 @@ async def upload_draft(
     finally:
         tmp_path.unlink(missing_ok=True)
 
-    prompt_record = PromptRecord(theme="uploaded", raw_prompt=title, enhanced_prompt=title, source="upload")
+    base_name = Path(file.filename or "uploaded-image").stem.replace("_", " ").replace("-", " ").strip() or "Uploaded image"
+    prompt_record = PromptRecord(theme="uploaded", raw_prompt=base_name, enhanced_prompt=base_name, source="upload")
     db.add(prompt_record)
     db.flush()
 
@@ -74,13 +71,13 @@ async def upload_draft(
 
     draft = PostDraft(
         asset_id=asset.id,
-        title=title,
-        caption=caption,
-        hashtags=hashtags,
+        title=base_name,
+        caption="",
+        hashtags="",
         tone="manual",
         status=PostStatus.draft,
         requires_review=True,
-        target_platforms=target_platforms,
+        target_platforms=json.dumps([]),
     )
     db.add(draft)
     db.commit()

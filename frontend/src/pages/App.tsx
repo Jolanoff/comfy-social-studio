@@ -42,10 +42,6 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [showUploadModal, setShowUploadModal] = useState(false)
-  const [uploadTitle, setUploadTitle] = useState('')
-  const [uploadCaption, setUploadCaption] = useState('')
-  const [uploadHashtags, setUploadHashtags] = useState('')
-  const [uploadPlatforms, setUploadPlatforms] = useState<string[]>(['instagram'])
   const [uploadFile, setUploadFile] = useState<File | null>(null)
 
   const backendOrigin = useMemo(() => API_BASE.replace(/\/api$/, ''), [])
@@ -158,16 +154,12 @@ export function App() {
   }
 
   async function uploadImageDraft() {
-    if (!uploadFile || !uploadTitle.trim()) return
+    if (!uploadFile) return
     try {
       setBusy(true)
       setError(null)
       const formData = new FormData()
       formData.append('file', uploadFile)
-      formData.append('title', uploadTitle.trim())
-      formData.append('caption', uploadCaption.trim())
-      formData.append('hashtags', uploadHashtags.trim())
-      formData.append('target_platforms', JSON.stringify(uploadPlatforms))
       const res = await fetch(`${API_BASE}/drafts/upload`, {
         method: 'POST',
         headers: API_HEADERS,
@@ -175,10 +167,6 @@ export function App() {
       })
       if (!res.ok) throw new Error(`Image upload failed with ${res.status}`)
       setShowUploadModal(false)
-      setUploadTitle('')
-      setUploadCaption('')
-      setUploadHashtags('')
-      setUploadPlatforms(['instagram'])
       setUploadFile(null)
       await loadDrafts({ silent: true })
     } catch (err) {
@@ -603,7 +591,7 @@ export function App() {
 
       {selectedDraft && <DraftDetailsModal draft={selectedDraft} backendOrigin={backendOrigin} busy={busy} onClose={() => setSelectedDraft(null)} onApprove={approveDraft} onReject={rejectApprovedDraft} onToggleFavorite={toggleFavorite} onSaveCharacter={saveCharacter} onDelete={requestDeleteDraft} />}
       {showThemeModal && <ThemeModal onSubmit={saveImportedTheme} onClose={() => setShowThemeModal(false)} />}
-      {showUploadModal && <UploadImageModal title={uploadTitle} setTitle={setUploadTitle} caption={uploadCaption} setCaption={setUploadCaption} hashtags={uploadHashtags} setHashtags={setUploadHashtags} platforms={uploadPlatforms} setPlatforms={setUploadPlatforms} selectedFile={uploadFile} setSelectedFile={setUploadFile} busy={busy} onClose={() => setShowUploadModal(false)} onSubmit={uploadImageDraft} />}
+      {showUploadModal && <UploadImageModal selectedFile={uploadFile} setSelectedFile={setUploadFile} busy={busy} onClose={() => setShowUploadModal(false)} onSubmit={uploadImageDraft} />}
       {draftToSave && <SaveCharacterModal defaultName={draftToSave.title?.slice(0, 40)?.trim() || 'New character'} onSubmit={submitSaveCharacter} onClose={() => setDraftToSave(null)} />}
       {pendingDelete && <ConfirmModal title={pendingDelete.title} description={pendingDelete.description} onConfirm={confirmDelete} onClose={() => setPendingDelete(null)} />}
     </main>
