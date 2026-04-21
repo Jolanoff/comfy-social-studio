@@ -45,7 +45,11 @@ export function DraftCard({
         </div>
 
         <div className="absolute inset-x-3 bottom-3 flex translate-y-2 flex-wrap gap-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100">
-          <button onClick={() => onApprove(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-emerald-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
+          {!draft.requires_review && draft.status !== 'draft' ? (
+            <button onClick={() => onDelete(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-red-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-red-900/30 transition hover:bg-red-400 disabled:cursor-not-allowed disabled:opacity-50">Delete approved</button>
+          ) : (
+            <button onClick={() => onApprove(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-emerald-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
+          )}
           <button onClick={() => onDelete(draft.id)} disabled={busy} className="pointer-events-auto rounded-xl bg-red-500/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-red-900/30 transition hover:bg-red-400 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
           <button onClick={() => onViewDetails(draft)} className="pointer-events-auto rounded-xl bg-slate-100/90 px-3 py-2 text-xs font-semibold text-slate-900 shadow-lg transition hover:bg-white">View details</button>
         </div>

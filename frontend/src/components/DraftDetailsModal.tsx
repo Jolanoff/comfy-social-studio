@@ -40,7 +40,11 @@ export function DraftDetailsModal({
               {draft.is_favorite && <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-200">Favorite</span>}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <button onClick={() => onApprove(draft.id)} disabled={busy} className="rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
+              {draft.requires_review || draft.status === 'draft' ? (
+                <button onClick={() => onApprove(draft.id)} disabled={busy} className="rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">Approve</button>
+              ) : (
+                <button onClick={() => onDelete(draft.id)} disabled={busy} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Delete approved</button>
+              )}
               <button onClick={() => onToggleFavorite(draft)} disabled={busy} className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-200 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50">{draft.is_favorite ? 'Unfavorite' : 'Favorite'}</button>
               <button onClick={() => onSaveCharacter(draft)} className="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20">Save character</button>
               <button onClick={() => onDelete(draft.id)} disabled={busy} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>

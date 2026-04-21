@@ -505,6 +505,7 @@ export function App() {
                 onSchedule={scheduleDraft}
                 onRunNow={runScheduleNow}
                 onRunAllScheduledNow={runAllScheduledNow}
+                onDeleteScheduledDraft={requestDeleteDraft}
                 busy={busy}
               />
             ) : activeView === 'characters' ? (
