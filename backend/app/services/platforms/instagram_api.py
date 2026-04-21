@@ -84,9 +84,10 @@ class InstagramApiClient:
     async def create_media_container(self, instagram_account_id: str, image_url: str, caption_text: str, access_token: str) -> dict:
         payload = {
             "image_url": image_url,
-            "caption": caption_text,
             "access_token": access_token,
         }
+        if caption_text:
+            payload["caption"] = caption_text
         if not caption_text:
             payload["is_carousel_item"] = "true"
         async with httpx.AsyncClient(timeout=30) as client:

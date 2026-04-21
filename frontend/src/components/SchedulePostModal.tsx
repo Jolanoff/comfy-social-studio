@@ -60,6 +60,7 @@ export function SchedulePostModal({
   description = 'Pick up to 4 approved images for a carousel, then schedule the post.',
 }: Props) {
   const leadDraft = selectedDrafts[0] || null
+  const connectedPlatforms = platforms.filter((platform) => platform.connected)
 
   function toggleDraft(id: number) {
     if (selectedDraftIds.includes(id)) {
@@ -134,7 +135,7 @@ export function SchedulePostModal({
             <div>
               <div className="mb-2 text-sm font-medium text-slate-300">Target platforms</div>
               <div className="flex flex-wrap gap-2">
-                {platforms.map((platform) => {
+                {connectedPlatforms.map((platform) => {
                   const active = selectedPlatforms.includes(platform.platform)
                   const disabled = !platform.connected
                   return (

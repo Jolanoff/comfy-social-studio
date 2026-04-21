@@ -132,6 +132,7 @@ export function SchedulingDashboard({
   const leadDraft = selectedDrafts[0] ?? approvedDrafts[0] ?? null
   const calendarDays = useMemo(() => buildCalendarDays(cursor), [cursor])
   const minDateTime = nowLocalInputValue()
+  const connectedPlatformNames = useMemo(() => platforms.filter((platform) => platform.connected).map((platform) => platform.platform), [platforms])
 
   React.useEffect(() => {
     if (!leadDraft && approvedDrafts[0]) {
@@ -143,8 +144,9 @@ export function SchedulingDashboard({
     setCaption(leadDraft.caption)
     setHashtags(leadDraft.hashtags)
     setScheduledFor(toLocalInputValue(leadDraft.scheduled_for) || nowLocalInputValue())
-    setSelectedPlatforms(leadDraft.target_platforms?.length ? leadDraft.target_platforms : ['instagram'])
-  }, [leadDraft?.id, approvedDrafts.length])
+    const nextPlatforms = (leadDraft.target_platforms?.length ? leadDraft.target_platforms : ['instagram']).filter((platform) => connectedPlatformNames.includes(platform))
+    setSelectedPlatforms(nextPlatforms.length ? nextPlatforms : (connectedPlatformNames.includes('instagram') ? ['instagram'] : connectedPlatformNames.slice(0, 1)))
+  }, [leadDraft?.id, approvedDrafts.length, connectedPlatformNames.join('|')])
 
   const draftsByDate = useMemo(() => {
     const map = new Map<string, Draft[]>()
@@ -167,7 +169,8 @@ export function SchedulingDashboard({
     setCaption(draft.caption)
     setHashtags(draft.hashtags)
     setScheduledFor(toLocalInputValue(draft.scheduled_for) || nowLocalInputValue())
-    setSelectedPlatforms(draft.target_platforms?.length ? draft.target_platforms : ['instagram'])
+    const nextPlatforms = (draft.target_platforms?.length ? draft.target_platforms : ['instagram']).filter((platform) => connectedPlatformNames.includes(platform))
+    setSelectedPlatforms(nextPlatforms.length ? nextPlatforms : (connectedPlatformNames.includes('instagram') ? ['instagram'] : connectedPlatformNames.slice(0, 1)))
     setShowScheduleModal(true)
   }
 
