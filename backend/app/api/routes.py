@@ -161,7 +161,10 @@ def schedule_post(request: ScheduledPostCreate, db: Session = Depends(get_db)):
         deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft.id).all()
         for delivery in deliveries:
             existing_payload = json.loads(delivery.payload_json or "{}")
-            existing_payload["carousel"] = payload_meta
+            if delivery.platform == "instagram" and len(request.draft_ids) > 1:
+                existing_payload["carousel"] = payload_meta
+            else:
+                existing_payload.pop("carousel", None)
             delivery.payload_json = json.dumps(existing_payload)
 
     publishing_service.refresh_schedule(db, draft)
@@ -212,10 +215,13 @@ def update_scheduled_post(draft_id: int, request: ScheduledPostCreate, db: Sessi
     deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft.id).all()
     for delivery in deliveries:
         existing_payload = json.loads(delivery.payload_json or "{}")
-        existing_payload["carousel"] = {
-            "carousel_draft_ids": selected_ids,
-            "carousel_asset_ids": draft_asset_ids,
-        }
+        if delivery.platform == "instagram" and len(selected_ids) > 1:
+            existing_payload["carousel"] = {
+                "carousel_draft_ids": selected_ids,
+                "carousel_asset_ids": draft_asset_ids,
+            }
+        else:
+            existing_payload.pop("carousel", None)
         delivery.payload_json = json.dumps(existing_payload)
 
     db.commit()

@@ -315,7 +315,7 @@ class PublishingService:
             delivery_payload = json.loads(delivery.payload_json or "{}")
             carousel_meta = delivery_payload.get("carousel") or {}
             carousel_draft_ids = carousel_meta.get("carousel_draft_ids") or []
-            if delivery.platform != "instagram":
+            if delivery.platform != "instagram" or len(carousel_draft_ids) <= 1:
                 carousel_draft_ids = []
 
             try:
