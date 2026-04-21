@@ -85,6 +85,7 @@ def get_draft(draft_id: int, db: Session = Depends(get_db)):
             "platform": delivery.platform,
             "status": delivery.status,
             "payload": json.loads(delivery.payload_json),
+            "error_message": delivery.error_message,
         }
         for delivery in deliveries
     ]
@@ -107,6 +108,14 @@ def update_draft(draft_id: int, update: ReviewUpdate, db: Session = Depends(get_
 
     if draft.requires_review is False and draft.status == PostStatus.generated:
         draft.status = PostStatus.approved
+    if draft.requires_review is False:
+        try:
+            publishing_service.ensure_public_image_for_draft(db, draft)
+        except Exception as exc:
+            if draft.asset:
+                metadata = _parse_asset_metadata(draft.asset)
+                metadata["public_image_error"] = str(exc)
+                draft.asset.metadata_json = json.dumps(metadata)
     if draft.scheduled_for:
         draft.status = PostStatus.scheduled
     publishing_service.refresh_schedule(db, draft)
@@ -508,4 +517,5 @@ def serialize_draft(draft: PostDraft):
         "public_image_url": metadata.get("public_image", {}).get("link"),
         "public_image_error": metadata.get("public_image_error"),
         "carousel_draft_ids": [delivery_meta.get("carousel", {}).get("carousel_draft_ids", []) for delivery_meta in [json.loads(delivery.payload_json or "{}") for delivery in draft.deliveries]][0] if draft.deliveries else [],
+        "delivery_error_message": next((delivery.error_message for delivery in draft.deliveries if delivery.error_message), None),
     }

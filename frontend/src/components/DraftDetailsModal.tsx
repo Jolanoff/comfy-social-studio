@@ -89,6 +89,8 @@ export function DraftDetailsModal({
                   <button onClick={() => onDelete(draft.id)} disabled={busy} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Delete</button>
                 </div>
                 <div className="space-y-4 text-sm">
+                  {draft.public_image_error && <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">Cloudinary error: {draft.public_image_error}</div>}
+                  {draft.delivery_error_message && <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">Publish error: {draft.delivery_error_message}</div>}
                   <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
                     <div className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Positive prompt</div>
                     <p className="whitespace-pre-wrap leading-6 text-slate-200">{draft.enhanced_prompt || draft.raw_prompt || '—'}</p>

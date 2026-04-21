@@ -35,6 +35,15 @@ class PublishingService:
         draft.asset.metadata_json = json.dumps(asset_metadata)
         return uploaded.get("link")
 
+    def ensure_public_image_for_draft(self, db: Session, draft: PostDraft) -> dict | None:
+        if not draft.asset:
+            return None
+        uploaded = asyncio.run(self._ensure_public_image(draft))
+        db.add(draft.asset)
+        db.commit()
+        db.refresh(draft)
+        return json.loads(draft.asset.metadata_json or "{}").get("public_image")
+
     def _ensure_env_instagram_connection(self, db: Session) -> PlatformConnection | None:
         if not settings.instagram_access_token or not settings.instagram_account_id:
             return None
