@@ -73,6 +73,32 @@ class PublishingService:
         db.refresh(connection)
         return connection
 
+    def _ensure_env_x_connection(self, db: Session) -> PlatformConnection | None:
+        if not settings.x_access_token:
+            return None
+
+        connection = db.query(PlatformConnection).filter(PlatformConnection.platform == "x").first()
+        if connection is None:
+            connection = PlatformConnection(platform="x")
+            db.add(connection)
+
+        metadata: dict = {}
+        if connection.metadata_json:
+            try:
+                metadata = json.loads(connection.metadata_json)
+            except json.JSONDecodeError:
+                metadata = {}
+        metadata["mode"] = "env_token"
+
+        connection.access_token = settings.x_access_token
+        connection.account_label = settings.x_account_label or connection.account_label or "X account"
+        connection.account_handle = settings.x_account_handle or connection.account_handle
+        connection.metadata_json = json.dumps(metadata)
+        connection.is_active = True
+        db.commit()
+        db.refresh(connection)
+        return connection
+
     def _build_state(self) -> str:
         timestamp = str(int(datetime.utcnow().timestamp()))
         digest = hmac.new(settings.instagram_state_secret.encode(), timestamp.encode(), hashlib.sha256).hexdigest()
@@ -93,6 +119,8 @@ class PublishingService:
     def connector_status(self, db: Session, platform: str) -> dict:
         if platform == "instagram":
             self._ensure_env_instagram_connection(db)
+        if platform == "x":
+            self._ensure_env_x_connection(db)
         connection = db.query(PlatformConnection).filter(PlatformConnection.platform == platform).first()
         connector_cls = CONNECTOR_REGISTRY.get(platform)
         if connector_cls is None:
@@ -213,6 +241,8 @@ class PublishingService:
     def disconnect_platform(self, db: Session, platform: str) -> dict:
         if platform == "instagram" and settings.instagram_access_token and settings.instagram_account_id:
             raise ValueError("Instagram is configured from backend env, remove the env values to disconnect it")
+        if platform == "x" and settings.x_access_token:
+            raise ValueError("X is configured from backend env, remove the env values to disconnect it")
         connector_cls = CONNECTOR_REGISTRY.get(platform)
         if connector_cls is None:
             raise ValueError(f"Unsupported platform: {platform}")
@@ -271,6 +301,7 @@ class PublishingService:
     def publish_due_drafts(self, db: Session, now: datetime | None = None, include_all_scheduled: bool = False) -> list[dict]:
         current_time = now or datetime.utcnow()
         self._ensure_env_instagram_connection(db)
+        self._ensure_env_x_connection(db)
         due_query = (
             db.query(PlatformDelivery)
             .filter(PlatformDelivery.status.in_(["scheduled", "queued"]))

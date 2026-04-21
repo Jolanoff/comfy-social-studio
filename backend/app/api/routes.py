@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.security import require_api_key
 from app.db.session import get_db
 from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PostStatus, PromptRecord, SavedCharacter
-from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, PlatformTokenConnectRequest, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse
+from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, PlatformTokenConnectRequest, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse, UploadedDraftCreate, XPostCreate
 from app.services.orchestrator import GenerationOrchestrator
 from app.services.platforms.instagram_api import InstagramOAuthError
 from app.services.publishing.service import publishing_service
@@ -42,6 +42,88 @@ async def create_draft(request: GenerateRequest, db: Session = Depends(get_db)):
         target_platforms=json.loads(draft.target_platforms),
         scheduled_for=draft.scheduled_for,
     )
+
+
+@router.post("/drafts/upload", response_model=DraftResponse)
+async def upload_draft(
+    title: str,
+    caption: str = "",
+    hashtags: str = "",
+    target_platforms: str = '["instagram"]',
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    suffix = Path(file.filename or "upload.png").suffix or ".png"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp_path = Path(tmp.name)
+
+    try:
+        metadata = {"mode": "uploaded", "source": "manual_upload", "original_filename": file.filename}
+        file_path, _ = asset_store.save_generated_asset(tmp_path, asset_name=f"upload-{datetime.utcnow().timestamp()}", metadata=metadata)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    prompt_record = PromptRecord(theme="uploaded", raw_prompt=title, enhanced_prompt=title, source="upload")
+    db.add(prompt_record)
+    db.flush()
+
+    asset = GeneratedAsset(prompt_id=prompt_record.id, file_path=file_path, workflow_name="manual_upload", metadata_json=json.dumps(metadata))
+    db.add(asset)
+    db.flush()
+
+    draft = PostDraft(
+        asset_id=asset.id,
+        title=title,
+        caption=caption,
+        hashtags=hashtags,
+        tone="manual",
+        status=PostStatus.draft,
+        requires_review=True,
+        target_platforms=target_platforms,
+    )
+    db.add(draft)
+    db.commit()
+    db.refresh(draft)
+    return DraftResponse(id=draft.id, title=draft.title, caption=draft.caption, hashtags=draft.hashtags, tone=draft.tone, status=draft.status.value, target_platforms=json.loads(draft.target_platforms), scheduled_for=draft.scheduled_for)
+
+
+@router.post("/x-posts", response_model=DraftResponse)
+def create_x_post(request: XPostCreate, db: Session = Depends(get_db)):
+    asset_id = None
+    if request.draft_id is not None:
+        source_draft = db.query(PostDraft).filter(PostDraft.id == request.draft_id).first()
+        if not source_draft or not source_draft.asset:
+            raise HTTPException(status_code=404, detail="Source draft not found")
+        asset_id = source_draft.asset_id
+    else:
+        prompt_record = PromptRecord(theme="x-post", raw_prompt=request.caption, enhanced_prompt=request.caption, source="manual_x")
+        db.add(prompt_record)
+        db.flush()
+        asset = GeneratedAsset(prompt_id=prompt_record.id, file_path="", workflow_name="manual_x", metadata_json=json.dumps({"mode": "text-only", "source": "manual_x"}))
+        db.add(asset)
+        db.flush()
+        asset_id = asset.id
+
+    draft = PostDraft(
+        asset_id=asset_id,
+        title=request.title,
+        caption=request.caption,
+        hashtags="",
+        tone="manual",
+        status=PostStatus.scheduled if request.scheduled_for else PostStatus.approved,
+        requires_review=False,
+        scheduled_for=request.scheduled_for,
+        target_platforms=json.dumps(["x"]),
+    )
+    db.add(draft)
+    db.commit()
+    db.refresh(draft)
+    if request.scheduled_for:
+        publishing_service.refresh_schedule(db, draft)
+        db.commit()
+        db.refresh(draft)
+    return DraftResponse(id=draft.id, title=draft.title, caption=draft.caption, hashtags=draft.hashtags, tone=draft.tone, status=draft.status.value, target_platforms=json.loads(draft.target_platforms), scheduled_for=draft.scheduled_for)
 
 
 @router.get("/drafts")

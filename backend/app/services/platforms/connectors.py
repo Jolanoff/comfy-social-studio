@@ -131,6 +131,25 @@ class XConnector(BaseConnector):
     platform_name = "x"
     display_name = "X"
 
+    def status(self) -> ConnectionStatus:
+        env_token_configured = bool(settings.x_access_token)
+        connected = bool(self.token)
+        if not env_token_configured:
+            return ConnectionStatus(
+                platform=self.platform_name,
+                connected=False,
+                message="X is not configured on the backend",
+            )
+        return ConnectionStatus(
+            platform=self.platform_name,
+            connected=connected,
+            account_label=settings.x_account_label or "X account",
+            account_handle=settings.x_account_handle if connected else None,
+            last_synced_at=datetime.utcnow().isoformat() if connected else None,
+            message="Ready for scheduled posting" if connected else "Configure X env vars to enable posting",
+            source="env",
+        )
+
 
 class TikTokConnector(BaseConnector):
     platform_name = "tiktok"

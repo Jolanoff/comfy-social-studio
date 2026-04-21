@@ -71,6 +71,20 @@ class PlatformTokenConnectRequest(BaseModel):
     page_name: str | None = None
 
 
+class UploadedDraftCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+    caption: str | None = None
+    hashtags: str | None = None
+    target_platforms: list[str] = Field(default_factory=lambda: ["instagram"])
+
+
+class XPostCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+    caption: str = Field(..., min_length=1, max_length=280)
+    draft_id: int | None = None
+    scheduled_for: datetime | None = None
+
+
 class ScheduleRunResponse(BaseModel):
     published: list[dict[str, Any]]
     failed: list[dict[str, Any]] = Field(default_factory=list)

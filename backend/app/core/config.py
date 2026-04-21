@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     instagram_account_label: str | None = None
     instagram_account_handle: str | None = None
     instagram_page_name: str | None = None
+    x_access_token: str | None = None
+    x_account_label: str | None = None
+    x_account_handle: str | None = None
     cloudinary_cloud_name: str | None = None
     cloudinary_api_key: str | None = None
     cloudinary_api_secret: str | None = None
