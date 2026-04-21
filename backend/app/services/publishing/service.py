@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 from datetime import datetime
+from secrets import token_urlsafe
 
 from sqlalchemy.orm import Session
 
@@ -12,6 +13,7 @@ from app.core.config import settings
 from app.models.entities import PlatformConnection, PlatformDelivery, PostDraft, PostStatus
 from app.services.platforms.connectors import CONNECTOR_REGISTRY, PublishContent, serialize_connection_status, serialize_publish_result
 from app.services.platforms.instagram_api import InstagramOAuthError, instagram_api_client
+from app.services.platforms.x_api import XOAuthError, x_api_client
 from app.services.storage.public_image_store import PublicImageUploadError, public_image_store
 
 
@@ -112,9 +114,31 @@ class PublishingService:
         expected = hmac.new(settings.instagram_state_secret.encode(), timestamp.encode(), hashlib.sha256).hexdigest()
         return hmac.compare_digest(signature, expected)
 
+    def _build_x_state(self, code_verifier: str) -> str:
+        nonce = token_urlsafe(12)
+        payload = f"{nonce}.{code_verifier}"
+        digest = hmac.new(settings.instagram_state_secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        return f"{payload}.{digest}"
+
+    def _parse_x_state(self, state: str) -> str:
+        try:
+            nonce, code_verifier, signature = state.split('.', 2)
+        except ValueError as exc:
+            raise XOAuthError("Invalid X OAuth state") from exc
+        payload = f"{nonce}.{code_verifier}"
+        expected = hmac.new(settings.instagram_state_secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(signature, expected):
+            raise XOAuthError("Invalid X OAuth state")
+        return code_verifier
+
     def get_instagram_authorize_url(self) -> str:
         state = self._build_state()
         return instagram_api_client.build_authorize_url(state)
+
+    def get_x_authorize_url(self) -> str:
+        code_verifier, code_challenge = x_api_client.generate_pkce_pair()
+        state = self._build_x_state(code_verifier)
+        return x_api_client.build_authorize_url(state, code_challenge)
 
     def connector_status(self, db: Session, platform: str) -> dict:
         if platform == "instagram":
@@ -143,6 +167,12 @@ class PublishingService:
                 "platform": "instagram",
                 "connected": False,
                 "message": self.get_instagram_authorize_url(),
+            }
+        if platform == "x" and settings.x_client_id:
+            return {
+                "platform": "x",
+                "connected": False,
+                "message": self.get_x_authorize_url(),
             }
         connector = connector_cls(token="demo-connected")
         status = connector.connect()
@@ -237,6 +267,36 @@ class PublishingService:
         db.commit()
         db.refresh(connection)
         return self.connector_status(db, "instagram")
+
+    async def complete_x_oauth(self, db: Session, code: str, state: str) -> dict:
+        code_verifier = self._parse_x_state(state)
+        token_data = await x_api_client.exchange_code(code, code_verifier)
+        me = await x_api_client.get_me(token_data["access_token"])
+        user = me.get("data") or {}
+
+        connection = db.query(PlatformConnection).filter(PlatformConnection.platform == "x").first()
+        if connection is None:
+            connection = PlatformConnection(platform="x")
+            db.add(connection)
+
+        connection.account_label = user.get("name") or settings.x_account_label or "X account"
+        username = user.get("username")
+        connection.account_handle = f"@{username}" if username else settings.x_account_handle
+        connection.access_token = token_data.get("access_token")
+        connection.refresh_token = token_data.get("refresh_token")
+        connection.metadata_json = json.dumps(
+            {
+                "mode": "oauth",
+                "token_type": token_data.get("token_type"),
+                "scope": token_data.get("scope"),
+                "user_id": user.get("id"),
+                "username": username,
+            }
+        )
+        connection.is_active = True
+        db.commit()
+        db.refresh(connection)
+        return self.connector_status(db, "x")
 
     def disconnect_platform(self, db: Session, platform: str) -> dict:
         if platform == "instagram" and settings.instagram_access_token and settings.instagram_account_id:

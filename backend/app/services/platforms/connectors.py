@@ -132,9 +132,10 @@ class XConnector(BaseConnector):
     display_name = "X"
 
     def status(self) -> ConnectionStatus:
+        oauth_configured = bool(settings.x_client_id)
         env_token_configured = bool(settings.x_access_token)
         connected = bool(self.token)
-        if not env_token_configured:
+        if not env_token_configured and not oauth_configured:
             return ConnectionStatus(
                 platform=self.platform_name,
                 connected=False,
@@ -146,8 +147,8 @@ class XConnector(BaseConnector):
             account_label=settings.x_account_label or "X account",
             account_handle=settings.x_account_handle if connected else None,
             last_synced_at=datetime.utcnow().isoformat() if connected else None,
-            message="Ready for scheduled posting" if connected else "Configure X env vars to enable posting",
-            source="env",
+            message="Ready for scheduled posting" if connected else "Connect X to enable posting",
+            source="env" if env_token_configured else "oauth",
         )
 
 

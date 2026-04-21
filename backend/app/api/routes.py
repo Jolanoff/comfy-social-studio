@@ -14,6 +14,7 @@ from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, Pos
 from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, PlatformTokenConnectRequest, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse
 from app.services.orchestrator import GenerationOrchestrator
 from app.services.platforms.instagram_api import InstagramOAuthError
+from app.services.platforms.x_api import XOAuthError
 from app.services.publishing.service import publishing_service
 from app.services.scheduler.service import draft_scheduler
 from app.services.storage.local_store import LocalAssetStore
@@ -346,6 +347,19 @@ async def instagram_callback(code: str | None = None, state: str | None = None, 
     except InstagramOAuthError as exc:
         return HTMLResponse(f"<html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:32px;'><h1>Instagram connection failed</h1><p>{str(exc)}</p></body></html>", status_code=400)
     return HTMLResponse(f"<html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:32px;'><h1>Instagram connected</h1><p>{status.get('account_handle') or status.get('account_label') or 'Account linked successfully'} is ready for scheduled publishing.</p><script>window.close()</script></body></html>")
+
+
+@router.get("/platforms/x/callback", response_class=HTMLResponse)
+async def x_callback(code: str | None = None, state: str | None = None, error: str | None = None, db: Session = Depends(get_db)):
+    if error:
+        return HTMLResponse(f"<html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:32px;'><h1>X connection failed</h1><p>{error}</p></body></html>", status_code=400)
+    if not code or not state:
+        return HTMLResponse("<html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:32px;'><h1>X connection failed</h1><p>Missing code or state.</p></body></html>", status_code=400)
+    try:
+        status = await publishing_service.complete_x_oauth(db, code, state)
+    except XOAuthError as exc:
+        return HTMLResponse(f"<html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:32px;'><h1>X connection failed</h1><p>{str(exc)}</p></body></html>", status_code=400)
+    return HTMLResponse(f"<html><body style='font-family:sans-serif;background:#020617;color:#e2e8f0;padding:32px;'><h1>X connected</h1><p>{status.get('account_handle') or status.get('account_label') or 'Account linked successfully'} is ready for scheduled posting.</p><script>window.close()</script></body></html>")
 
 
 @router.delete("/platforms/{platform}/connect", response_model=PlatformConnectionResponse)
