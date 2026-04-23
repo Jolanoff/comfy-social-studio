@@ -17,6 +17,22 @@ class XOAuthError(RuntimeError):
     pass
 
 
+class XApiStepError(XOAuthError):
+    def __init__(self, step: str, status_code: int | None = None, payload: object | None = None, context: dict | None = None):
+        self.step = step
+        self.status_code = status_code
+        self.payload = payload
+        self.context = context or {}
+        parts = [f"X API step failed: {step}"]
+        if status_code is not None:
+            parts.append(f"status={status_code}")
+        if self.context:
+            parts.append(f"context={self.context}")
+        if payload is not None:
+            parts.append(f"payload={payload}")
+        super().__init__(" | ".join(parts))
+
+
 class XApiClient:
     auth_base = "https://twitter.com/i/oauth2/authorize"
     token_url = "https://api.twitter.com/2/oauth2/token"
@@ -85,6 +101,10 @@ class XApiClient:
             )
             return self._parse_response(response)
 
+    def _raise_step_error(self, step: str, response, payload: object, context: dict | None = None):
+        status_code = getattr(response, "status_code", None)
+        raise XApiStepError(step=step, status_code=status_code, payload=payload, context=context)
+
     async def upload_media(self, access_token: str, media_bytes: bytes, media_type: str) -> dict:
         oauth1 = self._oauth1_auth()
         if oauth1 is not None:
@@ -105,7 +125,7 @@ class XApiClient:
                 auth=oauth1,
                 data=init_payload,
             )
-            init_data = self._parse_response(init_response)
+            init_data = self._parse_response(init_response, step="media_init", context={"media_type": media_type, "total_bytes": total_bytes})
 
             media_id = (
                 init_data.get("data", {}).get("id")
@@ -123,7 +143,7 @@ class XApiClient:
                 files={"media": ("upload", media_bytes, media_type)},
             )
             if append_response.is_error:
-                self._parse_response(append_response)
+                self._parse_response(append_response, step="media_append", context={"media_id": str(media_id), "segment_index": 0, "media_type": media_type, "total_bytes": total_bytes})
 
             finalize_response = await client.post(
                 self.media_upload_url,
@@ -131,7 +151,7 @@ class XApiClient:
                 auth=oauth1,
                 data={"command": "FINALIZE", "media_id": str(media_id)},
             )
-            finalize_data = self._parse_response(finalize_response)
+            finalize_data = self._parse_response(finalize_response, step="media_finalize", context={"media_id": str(media_id)})
 
             return await self._wait_for_media_ready(client, access_token, media_id, finalize_data, oauth1)
 
@@ -145,7 +165,7 @@ class XApiClient:
         }
 
         init_response = requests.post(self.media_upload_url, auth=oauth1, data=init_payload, timeout=60)
-        init_data = self._parse_requests_response(init_response)
+        init_data = self._parse_requests_response(init_response, step="media_init", context={"media_type": media_type, "total_bytes": total_bytes})
 
         media_id = (
             init_data.get("data", {}).get("id")
@@ -163,7 +183,7 @@ class XApiClient:
             files={"media": ("upload", media_bytes, media_type)},
             timeout=60,
         )
-        self._parse_requests_response(append_response)
+        self._parse_requests_response(append_response, step="media_append", context={"media_id": str(media_id), "segment_index": 0, "media_type": media_type, "total_bytes": total_bytes})
 
         finalize_response = requests.post(
             self.media_upload_url,
@@ -171,7 +191,7 @@ class XApiClient:
             data={"command": "FINALIZE", "media_id": str(media_id)},
             timeout=60,
         )
-        current = self._parse_requests_response(finalize_response)
+        current = self._parse_requests_response(finalize_response, step="media_finalize", context={"media_id": str(media_id)})
         info = current.get("processing_info") or current.get("data", {}).get("processing_info")
 
         while info and info.get("state") in {"pending", "in_progress"}:
@@ -184,7 +204,7 @@ class XApiClient:
                 params={"command": "STATUS", "media_id": str(media_id)},
                 timeout=60,
             )
-            current = self._parse_requests_response(status_response)
+            current = self._parse_requests_response(status_response, step="media_status", context={"media_id": str(media_id)})
             info = current.get("processing_info") or current.get("data", {}).get("processing_info")
 
         if info and info.get("state") == "failed":
@@ -218,7 +238,7 @@ class XApiClient:
                 auth=oauth1,
                 params={"command": "STATUS", "media_id": str(media_id)},
             )
-            current = self._parse_response(status_response)
+            current = self._parse_response(status_response, step="media_status", context={"media_id": str(media_id)})
             info = current.get("processing_info") or current.get("data", {}).get("processing_info")
 
         if info and info.get("state") == "failed":
@@ -256,26 +276,21 @@ class XApiClient:
                 headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
                 json=payload,
             )
-            return self._parse_response(response)
+            return self._parse_response(response, step="create_tweet", context={"has_media": bool(media_ids), "media_count": len(media_ids or [])})
 
-    def _parse_response(self, response: httpx.Response) -> dict:
+    def _parse_response(self, response: httpx.Response, step: str | None = None, context: dict | None = None) -> dict:
         try:
             payload = response.json()
         except ValueError:
             payload = {"raw": response.text}
 
         if response.is_error:
-            if isinstance(payload, dict):
-                detail = payload.get("error_description") or payload.get("detail") or payload.get("title") or payload.get("error")
-                errors = payload.get("errors")
-                if not detail and errors:
-                    detail = str(errors)
-                if detail:
-                    raise XOAuthError(str(detail))
+            if step:
+                self._raise_step_error(step, response, payload, context)
             response.raise_for_status()
         return payload
 
-    def _parse_requests_response(self, response: requests.Response) -> dict:
+    def _parse_requests_response(self, response: requests.Response, step: str | None = None, context: dict | None = None) -> dict:
         try:
             payload = response.json()
         except ValueError:
@@ -284,13 +299,8 @@ class XApiClient:
         if response.ok:
             return payload
 
-        if isinstance(payload, dict):
-            detail = payload.get("error_description") or payload.get("detail") or payload.get("title") or payload.get("error")
-            errors = payload.get("errors")
-            if not detail and errors:
-                detail = str(errors)
-            if detail:
-                raise XOAuthError(str(detail))
+        if step:
+            self._raise_step_error(step, response, payload, context)
         response.raise_for_status()
         return payload
 
