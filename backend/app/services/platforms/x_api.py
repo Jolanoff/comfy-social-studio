@@ -4,6 +4,7 @@ import base64
 import hashlib
 import secrets
 import asyncio
+import time
 from urllib.parse import urlencode
 
 import httpx
@@ -111,6 +112,9 @@ class XApiClient:
         if oauth1 is not None:
             return await asyncio.to_thread(self._upload_media_oauth1, oauth1, media_bytes, media_type)
 
+        if media_type.startswith("image/") and media_type != "image/gif":
+            return await self._upload_media_oneshot_httpx(oauth1, media_bytes, media_type)
+
         total_bytes = len(media_bytes)
         init_payload = {
             "media_type": media_type,
@@ -156,6 +160,9 @@ class XApiClient:
             return await self._wait_for_media_ready(client, access_token, media_id, finalize_data, oauth1)
 
     def _upload_media_oauth1(self, oauth1: OAuth1, media_bytes: bytes, media_type: str) -> dict:
+        if media_type.startswith("image/") and media_type != "image/gif":
+            return self._upload_media_oneshot_requests(oauth1, media_bytes, media_type)
+
         total_bytes = len(media_bytes)
         init_payload = {
             "media_type": media_type,
@@ -224,6 +231,54 @@ class XApiClient:
         normalized["media_id_string"] = str(media_id)
         normalized["media_id"] = media_id
         return normalized
+
+    async def _upload_media_oneshot_httpx(self, oauth1: OAuth1 | None, media_bytes: bytes, media_type: str) -> dict:
+        context = {"media_type": media_type, "total_bytes": len(media_bytes), "mode": "oneshot"}
+        async with httpx.AsyncClient(timeout=60) as client:
+            last_payload = None
+            last_response = None
+            for attempt in range(3):
+                response = await client.post(
+                    self.media_upload_url,
+                    auth=oauth1,
+                    data={"media_category": self._media_category(media_type), "media_type": media_type},
+                    files={"media": ("upload", media_bytes, media_type)},
+                )
+                try:
+                    payload = response.json()
+                except ValueError:
+                    payload = {"raw": response.text}
+                if response.status_code != 503:
+                    return self._parse_response(response, step="media_upload_oneshot", context=context)
+                last_payload = payload
+                last_response = response
+                if attempt < 2:
+                    await asyncio.sleep(1.5 * (attempt + 1))
+            self._raise_step_error("media_upload_oneshot", last_response, last_payload, context)
+
+    def _upload_media_oneshot_requests(self, oauth1: OAuth1, media_bytes: bytes, media_type: str) -> dict:
+        context = {"media_type": media_type, "total_bytes": len(media_bytes), "mode": "oneshot"}
+        last_payload = None
+        last_response = None
+        for attempt in range(3):
+            response = requests.post(
+                self.media_upload_url,
+                auth=oauth1,
+                data={"media_category": self._media_category(media_type), "media_type": media_type},
+                files={"media": ("upload", media_bytes, media_type)},
+                timeout=60,
+            )
+            try:
+                payload = response.json()
+            except ValueError:
+                payload = {"raw": response.text}
+            if response.status_code != 503:
+                return self._parse_requests_response(response, step="media_upload_oneshot", context=context)
+            last_payload = payload
+            last_response = response
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+        self._raise_step_error("media_upload_oneshot", last_response, last_payload, context)
 
     async def _wait_for_media_ready(
         self,
