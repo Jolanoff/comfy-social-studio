@@ -253,7 +253,8 @@ class XApiClient:
                 except ValueError:
                     payload = {"raw": response.text}
                 if response.status_code != 503:
-                    return self._parse_response(response, step="media_upload_oneshot", context=context)
+                    payload = self._parse_response(response, step="media_upload_oneshot", context=context)
+                    return self._normalize_media_upload_payload(payload)
                 last_payload = payload
                 last_response = response
                 if attempt < 2:
@@ -277,7 +278,8 @@ class XApiClient:
             except ValueError:
                 payload = {"raw": response.text}
             if response.status_code != 503:
-                return self._parse_requests_response(response, step="media_upload_oneshot", context=context)
+                payload = self._parse_requests_response(response, step="media_upload_oneshot", context=context)
+                return self._normalize_media_upload_payload(payload)
             last_payload = payload
             last_response = response
             if attempt < 2:
@@ -367,6 +369,19 @@ class XApiClient:
                     return payload, "image/jpeg"
 
         raise XOAuthError(f"Image could not be compressed below {self.max_image_upload_bytes} bytes for X upload")
+
+    def _normalize_media_upload_payload(self, payload: dict) -> dict:
+        media_id = (
+            payload.get("media_id_string")
+            or payload.get("media_id")
+            or (payload.get("data") or {}).get("id")
+        )
+        if media_id is None:
+            return payload
+        normalized = dict(payload)
+        normalized["media_id_string"] = str(media_id)
+        normalized["media_id"] = media_id
+        return normalized
 
     async def create_tweet(self, access_token: str, text: str, media_ids: list[str] | None = None) -> dict:
         payload: dict = {"text": text}
