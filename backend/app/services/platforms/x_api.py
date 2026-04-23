@@ -267,6 +267,9 @@ class XApiClient:
         if response.is_error:
             if isinstance(payload, dict):
                 detail = payload.get("error_description") or payload.get("detail") or payload.get("title") or payload.get("error")
+                errors = payload.get("errors")
+                if not detail and errors:
+                    detail = str(errors)
                 if detail:
                     raise XOAuthError(str(detail))
             response.raise_for_status()
@@ -283,6 +286,9 @@ class XApiClient:
 
         if isinstance(payload, dict):
             detail = payload.get("error_description") or payload.get("detail") or payload.get("title") or payload.get("error")
+            errors = payload.get("errors")
+            if not detail and errors:
+                detail = str(errors)
             if detail:
                 raise XOAuthError(str(detail))
         response.raise_for_status()
