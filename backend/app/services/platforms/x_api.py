@@ -7,6 +7,7 @@ import asyncio
 from urllib.parse import urlencode
 
 import httpx
+from requests_oauthlib import OAuth1
 
 from app.core.config import settings
 
@@ -21,6 +22,16 @@ class XApiClient:
     me_url = "https://api.twitter.com/2/users/me"
     post_tweet_url = "https://api.twitter.com/2/tweets"
     media_upload_url = "https://api.x.com/2/media/upload"
+
+    def _oauth1_auth(self) -> OAuth1 | None:
+        if not (settings.x_consumer_key and settings.x_consumer_secret and settings.x_access_token and settings.x_access_token_secret):
+            return None
+        return OAuth1(
+            settings.x_consumer_key,
+            settings.x_consumer_secret,
+            settings.x_access_token,
+            settings.x_access_token_secret,
+        )
 
     def build_authorize_url(self, state: str, code_challenge: str) -> str:
         if not settings.x_client_id:
@@ -74,6 +85,7 @@ class XApiClient:
             return self._parse_response(response)
 
     async def upload_media(self, access_token: str, media_bytes: bytes, media_type: str) -> dict:
+        oauth1 = self._oauth1_auth()
         total_bytes = len(media_bytes)
         init_payload = {
             "media_type": media_type,
@@ -85,9 +97,9 @@ class XApiClient:
             init_response = await client.post(
                 self.media_upload_url,
                 headers={
-                    "Authorization": f"Bearer {access_token}",
                     "Content-Type": "application/json",
                 },
+                auth=oauth1,
                 json={"command": "INIT", **init_payload},
             )
             init_data = self._parse_response(init_response)
@@ -103,7 +115,7 @@ class XApiClient:
 
             append_response = await client.post(
                 self.media_upload_url,
-                headers={"Authorization": f"Bearer {access_token}"},
+                auth=oauth1,
                 data={"command": "APPEND", "media_id": str(media_id), "segment_index": "0"},
                 files={"media": ("upload", media_bytes, media_type)},
             )
@@ -113,14 +125,14 @@ class XApiClient:
             finalize_response = await client.post(
                 self.media_upload_url,
                 headers={
-                    "Authorization": f"Bearer {access_token}",
                     "Content-Type": "application/json",
                 },
+                auth=oauth1,
                 json={"command": "FINALIZE", "media_id": str(media_id)},
             )
             finalize_data = self._parse_response(finalize_response)
 
-            return await self._wait_for_media_ready(client, access_token, media_id, finalize_data)
+            return await self._wait_for_media_ready(client, access_token, media_id, finalize_data, oauth1)
 
     async def _wait_for_media_ready(
         self,
@@ -128,6 +140,7 @@ class XApiClient:
         access_token: str,
         media_id: str,
         payload: dict,
+        oauth1: OAuth1 | None = None,
     ) -> dict:
         info = payload.get("processing_info") or payload.get("data", {}).get("processing_info")
         current = payload
@@ -137,7 +150,7 @@ class XApiClient:
             await asyncio.sleep(max(wait_seconds, 1))
             status_response = await client.get(
                 self.media_upload_url,
-                headers={"Authorization": f"Bearer {access_token}"},
+                auth=oauth1,
                 params={"command": "STATUS", "media_id": str(media_id)},
             )
             current = self._parse_response(status_response)

@@ -31,8 +31,11 @@ class Settings(BaseSettings):
     instagram_account_handle: str | None = None
     instagram_page_name: str | None = None
     x_access_token: str | None = None
+    x_access_token_secret: str | None = None
     x_client_id: str | None = None
     x_client_secret: str | None = None
+    x_consumer_key: str | None = None
+    x_consumer_secret: str | None = None
     x_redirect_uri: str | None = None
     x_scopes_raw: str = "tweet.read tweet.write users.read offline.access"
     x_account_label: str | None = None
