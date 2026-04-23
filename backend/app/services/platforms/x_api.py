@@ -92,19 +92,18 @@ class XApiClient:
 
         total_bytes = len(media_bytes)
         init_payload = {
+            "command": "INIT",
             "media_type": media_type,
-            "total_bytes": total_bytes,
+            "total_bytes": str(total_bytes),
             "media_category": self._media_category(media_type),
         }
 
         async with httpx.AsyncClient(timeout=60) as client:
             init_response = await client.post(
                 self.media_upload_url,
-                headers={
-                    "Content-Type": "application/json",
-                },
+                headers={},
                 auth=oauth1,
-                json={"command": "INIT", **init_payload},
+                data=init_payload,
             )
             init_data = self._parse_response(init_response)
 
@@ -128,11 +127,9 @@ class XApiClient:
 
             finalize_response = await client.post(
                 self.media_upload_url,
-                headers={
-                    "Content-Type": "application/json",
-                },
+                headers={},
                 auth=oauth1,
-                json={"command": "FINALIZE", "media_id": str(media_id)},
+                data={"command": "FINALIZE", "media_id": str(media_id)},
             )
             finalize_data = self._parse_response(finalize_response)
 
@@ -143,11 +140,11 @@ class XApiClient:
         init_payload = {
             "command": "INIT",
             "media_type": media_type,
-            "total_bytes": total_bytes,
+            "total_bytes": str(total_bytes),
             "media_category": self._media_category(media_type),
         }
 
-        init_response = requests.post(self.media_upload_url, auth=oauth1, json=init_payload, timeout=60)
+        init_response = requests.post(self.media_upload_url, auth=oauth1, data=init_payload, timeout=60)
         init_data = self._parse_requests_response(init_response)
 
         media_id = (
@@ -171,7 +168,7 @@ class XApiClient:
         finalize_response = requests.post(
             self.media_upload_url,
             auth=oauth1,
-            json={"command": "FINALIZE", "media_id": str(media_id)},
+            data={"command": "FINALIZE", "media_id": str(media_id)},
             timeout=60,
         )
         current = self._parse_requests_response(finalize_response)
