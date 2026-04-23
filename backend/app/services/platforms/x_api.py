@@ -387,6 +387,9 @@ class XApiClient:
         payload: dict = {"text": text}
         if media_ids:
             payload["media"] = {"media_ids": media_ids}
+        oauth1 = self._oauth1_auth()
+        if oauth1 is not None:
+            return await asyncio.to_thread(self._create_tweet_oauth1, oauth1, payload, media_ids)
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.post(
                 self.post_tweet_url,
@@ -394,6 +397,16 @@ class XApiClient:
                 json=payload,
             )
             return self._parse_response(response, step="create_tweet", context={"has_media": bool(media_ids), "media_count": len(media_ids or [])})
+
+    def _create_tweet_oauth1(self, oauth1: OAuth1, payload: dict, media_ids: list[str] | None = None) -> dict:
+        response = requests.post(
+            self.post_tweet_url,
+            auth=oauth1,
+            json=payload,
+            headers={"Content-Type": "application/json"},
+            timeout=30,
+        )
+        return self._parse_requests_response(response, step="create_tweet", context={"has_media": bool(media_ids), "media_count": len(media_ids or [])})
 
     def _parse_response(self, response: httpx.Response, step: str | None = None, context: dict | None = None) -> dict:
         try:
