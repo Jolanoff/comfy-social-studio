@@ -5,10 +5,12 @@ import hashlib
 import secrets
 import asyncio
 import time
+from io import BytesIO
 from urllib.parse import urlencode
 
 import httpx
 import requests
+from PIL import Image
 from requests_oauthlib import OAuth1
 
 from app.core.config import settings
@@ -41,6 +43,7 @@ class XApiClient:
     post_tweet_url = "https://api.twitter.com/2/tweets"
     media_upload_url = "https://api.x.com/2/media/upload"
     media_initialize_url = "https://api.x.com/2/media/upload/initialize"
+    max_image_upload_bytes = 5 * 1024 * 1024
 
     def _oauth1_auth(self) -> OAuth1 | None:
         if not (settings.x_consumer_key and settings.x_consumer_secret and settings.x_access_token and settings.x_access_token_secret):
@@ -108,6 +111,7 @@ class XApiClient:
         raise XApiStepError(step=step, status_code=status_code, payload=payload, context=context)
 
     async def upload_media(self, access_token: str, media_bytes: bytes, media_type: str) -> dict:
+        media_bytes, media_type = self._prepare_media_for_upload(media_bytes, media_type)
         oauth1 = self._oauth1_auth()
         if oauth1 is not None:
             return await asyncio.to_thread(self._upload_media_oauth1, oauth1, media_bytes, media_type)
@@ -326,6 +330,43 @@ class XApiClient:
         if media_type == "image/gif":
             return "tweet_gif"
         return "tweet_image"
+
+    def _prepare_media_for_upload(self, media_bytes: bytes, media_type: str) -> tuple[bytes, str]:
+        if not media_type.startswith("image/") or media_type == "image/gif":
+            return media_bytes, media_type
+        if len(media_bytes) <= self.max_image_upload_bytes:
+            return media_bytes, media_type
+        return self._compress_image_for_x(media_bytes, media_type)
+
+    def _compress_image_for_x(self, media_bytes: bytes, media_type: str) -> tuple[bytes, str]:
+        image = Image.open(BytesIO(media_bytes))
+        if image.mode not in ("RGB", "L"):
+            image = image.convert("RGB")
+        elif image.mode == "L":
+            image = image.convert("RGB")
+
+        max_width = 2200
+        max_height = 2200
+        image.thumbnail((max_width, max_height), Image.Resampling.LANCZOS)
+
+        for quality in (88, 82, 76, 70, 64, 58, 52, 46):
+            out = BytesIO()
+            image.save(out, format="JPEG", quality=quality, optimize=True)
+            payload = out.getvalue()
+            if len(payload) <= self.max_image_upload_bytes:
+                return payload, "image/jpeg"
+
+        for scale in (0.85, 0.7, 0.55):
+            resized = image.copy()
+            resized.thumbnail((max(400, int(image.width * scale)), max(400, int(image.height * scale))), Image.Resampling.LANCZOS)
+            for quality in (60, 52, 46, 40):
+                out = BytesIO()
+                resized.save(out, format="JPEG", quality=quality, optimize=True)
+                payload = out.getvalue()
+                if len(payload) <= self.max_image_upload_bytes:
+                    return payload, "image/jpeg"
+
+        raise XOAuthError(f"Image could not be compressed below {self.max_image_upload_bytes} bytes for X upload")
 
     async def create_tweet(self, access_token: str, text: str, media_ids: list[str] | None = None) -> dict:
         payload: dict = {"text": text}
