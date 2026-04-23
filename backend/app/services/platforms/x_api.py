@@ -7,6 +7,7 @@ import asyncio
 from urllib.parse import urlencode
 
 import httpx
+import requests
 from requests_oauthlib import OAuth1
 
 from app.core.config import settings
@@ -86,6 +87,9 @@ class XApiClient:
 
     async def upload_media(self, access_token: str, media_bytes: bytes, media_type: str) -> dict:
         oauth1 = self._oauth1_auth()
+        if oauth1 is not None:
+            return await asyncio.to_thread(self._upload_media_oauth1, oauth1, media_bytes, media_type)
+
         total_bytes = len(media_bytes)
         init_payload = {
             "media_type": media_type,
@@ -133,6 +137,70 @@ class XApiClient:
             finalize_data = self._parse_response(finalize_response)
 
             return await self._wait_for_media_ready(client, access_token, media_id, finalize_data, oauth1)
+
+    def _upload_media_oauth1(self, oauth1: OAuth1, media_bytes: bytes, media_type: str) -> dict:
+        total_bytes = len(media_bytes)
+        init_payload = {
+            "command": "INIT",
+            "media_type": media_type,
+            "total_bytes": total_bytes,
+            "media_category": self._media_category(media_type),
+        }
+
+        init_response = requests.post(self.media_upload_url, auth=oauth1, json=init_payload, timeout=60)
+        init_data = self._parse_requests_response(init_response)
+
+        media_id = (
+            init_data.get("data", {}).get("id")
+            or init_data.get("id")
+            or init_data.get("media_id_string")
+            or init_data.get("media_id")
+        )
+        if not media_id:
+            raise XOAuthError("X media upload INIT did not return a media id")
+
+        append_response = requests.post(
+            self.media_upload_url,
+            auth=oauth1,
+            data={"command": "APPEND", "media_id": str(media_id), "segment_index": "0"},
+            files={"media": ("upload", media_bytes, media_type)},
+            timeout=60,
+        )
+        self._parse_requests_response(append_response)
+
+        finalize_response = requests.post(
+            self.media_upload_url,
+            auth=oauth1,
+            json={"command": "FINALIZE", "media_id": str(media_id)},
+            timeout=60,
+        )
+        current = self._parse_requests_response(finalize_response)
+        info = current.get("processing_info") or current.get("data", {}).get("processing_info")
+
+        while info and info.get("state") in {"pending", "in_progress"}:
+            wait_seconds = int(info.get("check_after_secs") or 1)
+            import time
+            time.sleep(max(wait_seconds, 1))
+            status_response = requests.get(
+                self.media_upload_url,
+                auth=oauth1,
+                params={"command": "STATUS", "media_id": str(media_id)},
+                timeout=60,
+            )
+            current = self._parse_requests_response(status_response)
+            info = current.get("processing_info") or current.get("data", {}).get("processing_info")
+
+        if info and info.get("state") == "failed":
+            error = info.get("error") or {}
+            message = error.get("message") or "X media processing failed"
+            code = error.get("code")
+            details = message if code is None else f"{message} (code={code})"
+            raise XOAuthError(details)
+
+        normalized = dict(current)
+        normalized["media_id_string"] = str(media_id)
+        normalized["media_id"] = media_id
+        return normalized
 
     async def _wait_for_media_ready(
         self,
@@ -205,6 +273,22 @@ class XApiClient:
                 if detail:
                     raise XOAuthError(str(detail))
             response.raise_for_status()
+        return payload
+
+    def _parse_requests_response(self, response: requests.Response) -> dict:
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {"raw": response.text}
+
+        if response.ok:
+            return payload
+
+        if isinstance(payload, dict):
+            detail = payload.get("error_description") or payload.get("detail") or payload.get("title") or payload.get("error")
+            if detail:
+                raise XOAuthError(str(detail))
+        response.raise_for_status()
         return payload
 
 
