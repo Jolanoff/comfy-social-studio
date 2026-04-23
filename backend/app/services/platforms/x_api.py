@@ -121,9 +121,9 @@ class XApiClient:
         async with httpx.AsyncClient(timeout=60) as client:
             init_response = await client.post(
                 self.media_upload_url,
-                headers={},
+                headers={"Content-Type": "application/json"},
                 auth=oauth1,
-                data=init_payload,
+                json=init_payload,
             )
             init_data = self._parse_response(init_response, step="media_init", context={"media_type": media_type, "total_bytes": total_bytes})
 
@@ -147,9 +147,9 @@ class XApiClient:
 
             finalize_response = await client.post(
                 self.media_upload_url,
-                headers={},
+                headers={"Content-Type": "application/json"},
                 auth=oauth1,
-                data={"command": "FINALIZE", "media_id": str(media_id)},
+                json={"command": "FINALIZE", "media_id": str(media_id)},
             )
             finalize_data = self._parse_response(finalize_response, step="media_finalize", context={"media_id": str(media_id)})
 
@@ -164,7 +164,13 @@ class XApiClient:
             "media_category": self._media_category(media_type),
         }
 
-        init_response = requests.post(self.media_upload_url, auth=oauth1, data=init_payload, timeout=60)
+        init_response = requests.post(
+            self.media_upload_url,
+            auth=oauth1,
+            json=init_payload,
+            headers={"Content-Type": "application/json"},
+            timeout=60,
+        )
         init_data = self._parse_requests_response(init_response, step="media_init", context={"media_type": media_type, "total_bytes": total_bytes})
 
         media_id = (
@@ -188,7 +194,8 @@ class XApiClient:
         finalize_response = requests.post(
             self.media_upload_url,
             auth=oauth1,
-            data={"command": "FINALIZE", "media_id": str(media_id)},
+            json={"command": "FINALIZE", "media_id": str(media_id)},
+            headers={"Content-Type": "application/json"},
             timeout=60,
         )
         current = self._parse_requests_response(finalize_response, step="media_finalize", context={"media_id": str(media_id)})
