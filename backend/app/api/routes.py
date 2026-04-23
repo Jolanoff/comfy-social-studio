@@ -513,6 +513,27 @@ def delete_draft(draft_id: int, db: Session = Depends(get_db)):
     return {"ok": True, "id": draft_id}
 
 
+@router.delete("/schedule/{draft_id}")
+def delete_scheduled_delivery(draft_id: int, db: Session = Depends(get_db)):
+    draft = db.query(PostDraft).filter(PostDraft.id == draft_id).first()
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+
+    deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft_id).all()
+    if not deliveries:
+        raise HTTPException(status_code=404, detail="Scheduled delivery not found")
+
+    for delivery in deliveries:
+        db.delete(delivery)
+
+    draft.scheduled_for = None
+    draft.status = PostStatus.generated if draft.requires_review is False else draft.status
+
+    db.commit()
+    db.refresh(draft)
+    return serialize_draft(draft)
+
+
 @router.delete("/drafts")
 def delete_all_drafts(db: Session = Depends(get_db)):
     drafts = db.query(PostDraft).all()

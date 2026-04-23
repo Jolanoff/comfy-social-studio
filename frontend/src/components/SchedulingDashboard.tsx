@@ -399,7 +399,7 @@ export function SchedulingDashboard({
       {deleteDraftId !== null && (
         <ConfirmModal
           title="Delete scheduled post"
-          description="Delete this scheduled draft from the calendar? This also removes it from approved drafts."
+          description="Delete this scheduled draft from the calendar only? It will stay in approved drafts."
           confirmLabel="Delete"
           tone="danger"
           onConfirm={() => {

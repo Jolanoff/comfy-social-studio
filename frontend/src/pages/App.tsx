@@ -446,6 +446,15 @@ export function App() {
     })
   }
 
+  function requestDeleteScheduledDraft(id: number) {
+    setPendingDelete({
+      type: 'scheduled-draft',
+      id,
+      title: 'Delete scheduled post',
+      description: `Delete scheduled post #${id} from the calendar only? It will stay in approved drafts.`,
+    })
+  }
+
   function requestDeleteAllDrafts() {
     setPendingDelete({
       type: 'drafts',
@@ -474,6 +483,10 @@ export function App() {
         const res = await fetch(`${API_BASE}/drafts/${pendingDelete.id}`, { method: 'DELETE', headers: API_HEADERS })
         if (!res.ok) throw new Error(`Delete failed with ${res.status}`)
         if (selectedDraft?.id === pendingDelete.id) setSelectedDraft(null)
+        await loadDrafts({ silent: true })
+      } else if (pendingDelete.type === 'scheduled-draft') {
+        const res = await fetch(`${API_BASE}/schedule/${pendingDelete.id}`, { method: 'DELETE', headers: API_HEADERS })
+        if (!res.ok) throw new Error(`Delete scheduled post failed with ${res.status}`)
         await loadDrafts({ silent: true })
       } else if (pendingDelete.type === 'drafts') {
         const res = await fetch(`${API_BASE}/drafts`, { method: 'DELETE', headers: API_HEADERS })
@@ -574,7 +587,7 @@ export function App() {
                 onUpdateSchedule={updateScheduledDraft}
                 onRunNow={runScheduleNow}
                 onRunAllScheduledNow={runAllScheduledNow}
-                onDeleteScheduledDraft={requestDeleteDraft}
+                onDeleteScheduledDraft={requestDeleteScheduledDraft}
                 onOpenUpload={() => setShowUploadModal(true)}
                 busy={busy}
               />
