@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import secrets
+import asyncio
 from urllib.parse import urlencode
 
 import httpx
@@ -19,7 +20,7 @@ class XApiClient:
     token_url = "https://api.twitter.com/2/oauth2/token"
     me_url = "https://api.twitter.com/2/users/me"
     post_tweet_url = "https://api.twitter.com/2/tweets"
-    media_upload_url = "https://upload.twitter.com/1.1/media/upload.json"
+    media_upload_url = "https://api.x.com/2/media/upload"
 
     def build_authorize_url(self, state: str, code_challenge: str) -> str:
         if not settings.x_client_id:
@@ -73,13 +74,99 @@ class XApiClient:
             return self._parse_response(response)
 
     async def upload_media(self, access_token: str, media_bytes: bytes, media_type: str) -> dict:
+        total_bytes = len(media_bytes)
+        init_payload = {
+            "media_type": media_type,
+            "total_bytes": total_bytes,
+            "media_category": self._media_category(media_type),
+        }
+
         async with httpx.AsyncClient(timeout=60) as client:
-            response = await client.post(
+            init_response = await client.post(
+                self.media_upload_url,
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "Content-Type": "application/json",
+                },
+                json={"command": "INIT", **init_payload},
+            )
+            init_data = self._parse_response(init_response)
+
+            media_id = (
+                init_data.get("data", {}).get("id")
+                or init_data.get("id")
+                or init_data.get("media_id_string")
+                or init_data.get("media_id")
+            )
+            if not media_id:
+                raise XOAuthError("X media upload INIT did not return a media id")
+
+            append_response = await client.post(
                 self.media_upload_url,
                 headers={"Authorization": f"Bearer {access_token}"},
+                data={"command": "APPEND", "media_id": str(media_id), "segment_index": "0"},
                 files={"media": ("upload", media_bytes, media_type)},
             )
-            return self._parse_response(response)
+            if append_response.is_error:
+                self._parse_response(append_response)
+
+            finalize_response = await client.post(
+                self.media_upload_url,
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "Content-Type": "application/json",
+                },
+                json={"command": "FINALIZE", "media_id": str(media_id)},
+            )
+            finalize_data = self._parse_response(finalize_response)
+
+            return await self._wait_for_media_ready(client, access_token, media_id, finalize_data)
+
+    async def _wait_for_media_ready(
+        self,
+        client: httpx.AsyncClient,
+        access_token: str,
+        media_id: str,
+        payload: dict,
+    ) -> dict:
+        info = payload.get("processing_info") or payload.get("data", {}).get("processing_info")
+        current = payload
+
+        while info and info.get("state") in {"pending", "in_progress"}:
+            wait_seconds = int(info.get("check_after_secs") or 1)
+            await asyncio.sleep(max(wait_seconds, 1))
+            status_response = await client.get(
+                self.media_upload_url,
+                headers={"Authorization": f"Bearer {access_token}"},
+                params={"command": "STATUS", "media_id": str(media_id)},
+            )
+            current = self._parse_response(status_response)
+            info = current.get("processing_info") or current.get("data", {}).get("processing_info")
+
+        if info and info.get("state") == "failed":
+            error = info.get("error") or {}
+            message = error.get("message") or "X media processing failed"
+            code = error.get("code")
+            name = error.get("name")
+            details = f"{message}"
+            if code is not None:
+                details += f" (code={code}"
+                if name:
+                    details += f", name={name}"
+                details += ")"
+            raise XOAuthError(details)
+
+        normalized = dict(current)
+        normalized["media_id_string"] = str(media_id)
+        normalized["media_id"] = media_id
+        return normalized
+
+    def _media_category(self, media_type: str) -> str:
+        if media_type.startswith("video/"):
+            return "tweet_video"
+        if media_type == "image/gif":
+            return "tweet_gif"
+        return "tweet_image"
 
     async def create_tweet(self, access_token: str, text: str, media_ids: list[str] | None = None) -> dict:
         payload: dict = {"text": text}
