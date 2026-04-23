@@ -39,6 +39,7 @@ class XApiClient:
     me_url = "https://api.twitter.com/2/users/me"
     post_tweet_url = "https://api.twitter.com/2/tweets"
     media_upload_url = "https://api.x.com/2/media/upload"
+    media_initialize_url = "https://api.x.com/2/media/upload/initialize"
 
     def _oauth1_auth(self) -> OAuth1 | None:
         if not (settings.x_consumer_key and settings.x_consumer_secret and settings.x_access_token and settings.x_access_token_secret):
@@ -112,15 +113,14 @@ class XApiClient:
 
         total_bytes = len(media_bytes)
         init_payload = {
-            "command": "INIT",
             "media_type": media_type,
-            "total_bytes": str(total_bytes),
+            "total_bytes": total_bytes,
             "media_category": self._media_category(media_type),
         }
 
         async with httpx.AsyncClient(timeout=60) as client:
             init_response = await client.post(
-                self.media_upload_url,
+                self.media_initialize_url,
                 headers={"Content-Type": "application/json"},
                 auth=oauth1,
                 json=init_payload,
@@ -137,19 +137,19 @@ class XApiClient:
                 raise XOAuthError("X media upload INIT did not return a media id")
 
             append_response = await client.post(
-                self.media_upload_url,
+                f"{self.media_upload_url}/{media_id}/append",
                 auth=oauth1,
-                data={"command": "APPEND", "media_id": str(media_id), "segment_index": "0"},
+                data={"segment_index": "0"},
                 files={"media": ("upload", media_bytes, media_type)},
             )
             if append_response.is_error:
                 self._parse_response(append_response, step="media_append", context={"media_id": str(media_id), "segment_index": 0, "media_type": media_type, "total_bytes": total_bytes})
 
             finalize_response = await client.post(
-                self.media_upload_url,
-                headers={"Content-Type": "application/json"},
+                f"{self.media_upload_url}/{media_id}/finalize",
+                headers={},
                 auth=oauth1,
-                json={"command": "FINALIZE", "media_id": str(media_id)},
+                json={},
             )
             finalize_data = self._parse_response(finalize_response, step="media_finalize", context={"media_id": str(media_id)})
 
@@ -158,14 +158,13 @@ class XApiClient:
     def _upload_media_oauth1(self, oauth1: OAuth1, media_bytes: bytes, media_type: str) -> dict:
         total_bytes = len(media_bytes)
         init_payload = {
-            "command": "INIT",
             "media_type": media_type,
-            "total_bytes": str(total_bytes),
+            "total_bytes": total_bytes,
             "media_category": self._media_category(media_type),
         }
 
         init_response = requests.post(
-            self.media_upload_url,
+            self.media_initialize_url,
             auth=oauth1,
             json=init_payload,
             headers={"Content-Type": "application/json"},
@@ -183,19 +182,19 @@ class XApiClient:
             raise XOAuthError("X media upload INIT did not return a media id")
 
         append_response = requests.post(
-            self.media_upload_url,
+            f"{self.media_upload_url}/{media_id}/append",
             auth=oauth1,
-            data={"command": "APPEND", "media_id": str(media_id), "segment_index": "0"},
+            data={"segment_index": "0"},
             files={"media": ("upload", media_bytes, media_type)},
             timeout=60,
         )
         self._parse_requests_response(append_response, step="media_append", context={"media_id": str(media_id), "segment_index": 0, "media_type": media_type, "total_bytes": total_bytes})
 
         finalize_response = requests.post(
-            self.media_upload_url,
+            f"{self.media_upload_url}/{media_id}/finalize",
             auth=oauth1,
-            json={"command": "FINALIZE", "media_id": str(media_id)},
-            headers={"Content-Type": "application/json"},
+            json={},
+            headers={},
             timeout=60,
         )
         current = self._parse_requests_response(finalize_response, step="media_finalize", context={"media_id": str(media_id)})
@@ -208,7 +207,7 @@ class XApiClient:
             status_response = requests.get(
                 self.media_upload_url,
                 auth=oauth1,
-                params={"command": "STATUS", "media_id": str(media_id)},
+                params={"media_id": str(media_id)},
                 timeout=60,
             )
             current = self._parse_requests_response(status_response, step="media_status", context={"media_id": str(media_id)})
@@ -243,7 +242,7 @@ class XApiClient:
             status_response = await client.get(
                 self.media_upload_url,
                 auth=oauth1,
-                params={"command": "STATUS", "media_id": str(media_id)},
+                params={"media_id": str(media_id)},
             )
             current = self._parse_response(status_response, step="media_status", context={"media_id": str(media_id)})
             info = current.get("processing_info") or current.get("data", {}).get("processing_info")
