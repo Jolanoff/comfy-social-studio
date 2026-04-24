@@ -52,20 +52,28 @@ export function formatTimestamp(value?: string | null, options?: Intl.DateTimeFo
   }).format(date)
 }
 
-export function utcToAmsterdamInputValue(iso: string | null | undefined) {
-  const date = iso ? new Date(iso) : new Date()
-  if (Number.isNaN(date.getTime())) return ''
-  const parts = new Intl.DateTimeFormat('sv-SE', {
+function getAmsterdamOffsetMinutes(date: Date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: AMSTERDAM_TIMEZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    second: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(date)
-  const pick = (type: string) => parts.find((part) => part.type === type)?.value || '00'
-  return `${pick('year')}-${pick('month')}-${pick('day')}T${pick('hour')}:${pick('minute')}`
+  const pick = (type: string) => Number(parts.find((part) => part.type === type)?.value || '0')
+  const asUtc = Date.UTC(pick('year'), pick('month') - 1, pick('day'), pick('hour'), pick('minute'), pick('second'))
+  return (asUtc - date.getTime()) / 60000
+}
+
+export function utcToAmsterdamInputValue(iso: string | null | undefined) {
+  const date = iso ? new Date(iso) : new Date()
+  if (Number.isNaN(date.getTime())) return ''
+  const offsetMinutes = getAmsterdamOffsetMinutes(date)
+  const amsterdamDate = new Date(date.getTime() + offsetMinutes * 60000)
+  return amsterdamDate.toISOString().slice(0, 16)
 }
 
 export function amsterdamInputToUtcIso(value: string) {
@@ -73,19 +81,7 @@ export function amsterdamInputToUtcIso(value: string) {
   const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/)
   if (!match) return null
   const [, year, month, day, hour, minute] = match
-  const approxUtc = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute)))
-  const amsterdamLocal = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: AMSTERDAM_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(approxUtc)
-  const pick = (type: string) => amsterdamLocal.find((part) => part.type === type)?.value || '00'
-  const renderedUtc = Date.UTC(Number(pick('year')), Number(pick('month')) - 1, Number(pick('day')), Number(pick('hour')), Number(pick('minute')))
-  const wantedUtc = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute))
-  const corrected = new Date(approxUtc.getTime() - (renderedUtc - wantedUtc))
-  return corrected.toISOString()
+  const naiveUtc = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute)))
+  const offsetMinutes = getAmsterdamOffsetMinutes(naiveUtc)
+  return new Date(naiveUtc.getTime() - offsetMinutes * 60000).toISOString()
 }
