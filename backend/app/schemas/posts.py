@@ -76,6 +76,10 @@ class ScheduleRunResponse(BaseModel):
     failed: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class PublishNowRequest(BaseModel):
+    run_at: datetime | None = None
+
+
 class ReviewUpdate(BaseModel):
     title: str | None = None
     caption: str | None = None

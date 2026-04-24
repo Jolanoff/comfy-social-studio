@@ -101,7 +101,7 @@ export function SchedulingDashboard({
   onUpdateSchedule,
   onRunNow,
   busy,
-  onRunAllScheduledNow,
+  onPublishNow,
   onDeleteScheduledDraft,
   onOpenUpload,
 }: {
@@ -115,7 +115,7 @@ export function SchedulingDashboard({
   onUpdateSchedule: (draftId: number, payload: SchedulePayload) => void
   onRunNow: () => void
   busy: boolean
-  onRunAllScheduledNow: () => void
+  onPublishNow: (draftId: number) => void
   onDeleteScheduledDraft: (id: number) => void
   onOpenUpload: () => void
 }) {
@@ -131,7 +131,7 @@ export function SchedulingDashboard({
   const [editingDraftId, setEditingDraftId] = useState<number | null>(null)
   const [draggingDraftId, setDraggingDraftId] = useState<number | null>(null)
 
-  const scheduledDrafts = useMemo(() => approvedDrafts.filter((draft) => draft.scheduled_for), [approvedDrafts])
+  const scheduledDrafts = useMemo(() => approvedDrafts.filter((draft) => draft.scheduled_for && draft.status !== 'published'), [approvedDrafts])
   const selectableDrafts = useMemo(() => allDrafts.filter((draft) => Boolean(draft.image_url)), [allDrafts])
   const selectedDrafts = selectableDrafts.filter((draft) => selectedDraftIds.includes(draft.id))
   const leadDraft = selectedDrafts[0] ?? null
@@ -149,12 +149,13 @@ export function SchedulingDashboard({
     return map
   }, [scheduledDrafts])
 
+  const editingDraft = editingDraftId ? scheduledDrafts.find((draft) => draft.id === editingDraftId) ?? null : null
   const canSchedule = Boolean(
     scheduledFor &&
     selectedPlatforms.length > 0 &&
     new Date(scheduledFor) >= new Date(minDateTime) &&
     title.trim() &&
-    (!selectedPlatforms.includes('instagram') || selectedDraftIds.length > 0)
+    (!selectedPlatforms.includes('instagram') || selectedDraftIds.length > 0 || Boolean(editingDraft?.image_url))
   )
 
   function loadDraftIntoForm(draft: Draft) {
@@ -212,7 +213,7 @@ export function SchedulingDashboard({
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="text-xl font-semibold text-slate-100">Scheduling dashboard</h2>
-              <p className="mt-1 text-sm text-slate-400">Click a day to write a scheduled post, choose X and Instagram, and optionally attach images.</p>
+              <p className="mt-1 text-sm text-slate-400">Click a day to schedule, drag posts to move them, and edit each one cleanly from the queue.</p>
             </div>
             <div className="flex gap-2">
               <button onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))} className="rounded-2xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-200 transition hover:border-slate-500 hover:bg-slate-800">←</button>
@@ -225,7 +226,7 @@ export function SchedulingDashboard({
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <div key={day} className="py-2">{day}</div>)}
           </div>
 
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-7 gap-2 rounded-3xl border border-slate-800 bg-slate-950/35 p-2">
             {calendarDays.map(({ key, date, inMonth }) => {
               const dateKey = localDateKey(date)
               const items = draftsByDate.get(dateKey) ?? []
@@ -273,18 +274,17 @@ export function SchedulingDashboard({
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-lg font-semibold text-slate-100">Scheduled queue</h3>
-                <p className="text-sm text-slate-400">Preview, edit, publish, or remove scheduled items.</p>
+                <p className="text-sm text-slate-400">Edit, post now, or remove each scheduled item individually.</p>
               </div>
               <div className="flex gap-2">
                 <button onClick={onRunNow} disabled={busy} className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50">Run due posts now</button>
-                <button onClick={onRunAllScheduledNow} disabled={busy} className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 text-sm font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/20 disabled:cursor-not-allowed disabled:opacity-50">Publish all scheduled now</button>
                 <button onClick={() => openScheduleModal()} disabled={busy} className="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-50">New scheduled post</button>
               </div>
             </div>
             {scheduledDrafts.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-800 p-4 text-sm text-slate-400">No scheduled posts yet. Click a day in the calendar to add one.</div>
             ) : (
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="grid gap-3 xl:grid-cols-2">
                 {scheduledDrafts.map((draft) => {
                   const imageSrc = draft.image_url ? `${backendOrigin}${draft.image_url}` : null
                   return (
@@ -304,8 +304,9 @@ export function SchedulingDashboard({
                         </div>
                         {draft.delivery_error_message && <div className="mt-2 rounded-xl border border-red-500/30 bg-red-500/10 px-2 py-2 text-[11px] text-red-200">{draft.delivery_error_message}</div>}
                         {draft.carousel_draft_ids && draft.carousel_draft_ids.length > 1 && <div className="mt-2 text-[11px] text-fuchsia-300">Carousel with {draft.carousel_draft_ids.length} images</div>}
-                        <div className="mt-3 flex justify-end gap-2">
+                        <div className="mt-3 flex flex-wrap justify-end gap-2">
                           <button onClick={() => loadDraftIntoForm(draft)} className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 text-xs font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/20">Edit</button>
+                          <button onClick={() => onPublishNow(draft.id)} disabled={busy} className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50">Post now</button>
                           <button onClick={() => setDeleteDraftId(draft.id)} className="rounded-2xl border border-red-900 bg-red-950/40 px-3 py-2 text-xs font-semibold text-red-200 transition hover:bg-red-950/60">Delete scheduled post</button>
                         </div>
                       </div>

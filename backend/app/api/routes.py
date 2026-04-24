@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.security import require_api_key
 from app.db.session import get_db
 from app.models.entities import GeneratedAsset, PlatformDelivery, PostDraft, PostStatus, PromptRecord, SavedCharacter
-from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, PlatformTokenConnectRequest, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse
+from app.schemas.posts import DraftResponse, GenerateRequest, PlatformConnectionResponse, PlatformTokenConnectRequest, PublishNowRequest, ReviewUpdate, SavedCharacterCreate, SavedCharacterUpdate, ScheduledPostCreate, ScheduleRunResponse
 from app.services.orchestrator import GenerationOrchestrator
 from app.services.platforms.instagram_api import InstagramOAuthError
 from app.services.platforms.x_api import XOAuthError
@@ -375,9 +375,21 @@ def run_due_schedule(db: Session = Depends(get_db)):
     return publishing_service.publish_due_drafts(db)
 
 
-@router.post("/schedule/run-all-today", response_model=ScheduleRunResponse)
-def run_all_scheduled_now(db: Session = Depends(get_db)):
-    return publishing_service.publish_due_drafts(db, include_all_scheduled=True)
+@router.post("/schedule/{draft_id}/publish-now", response_model=ScheduleRunResponse)
+def publish_scheduled_post_now(draft_id: int, request: PublishNowRequest | None = None, db: Session = Depends(get_db)):
+    draft = db.query(PostDraft).filter(PostDraft.id == draft_id).first()
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    if draft.requires_review:
+        raise HTTPException(status_code=400, detail="Only approved drafts can be published")
+
+    publish_at = request.run_at if request and request.run_at else datetime.utcnow()
+    draft.scheduled_for = publish_at
+    draft.status = PostStatus.scheduled
+    publishing_service.refresh_schedule(db, draft)
+    db.commit()
+    db.refresh(draft)
+    return publishing_service.publish_due_drafts(db, now=publish_at)
 
 
 @router.post("/characters")
@@ -532,6 +544,31 @@ def delete_scheduled_delivery(draft_id: int, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(draft)
     return serialize_draft(draft)
+
+
+@router.delete("/published")
+def delete_all_published_drafts(db: Session = Depends(get_db)):
+    published_drafts = db.query(PostDraft).filter(PostDraft.status == PostStatus.published).all()
+    deleted = len(published_drafts)
+
+    seen_asset_ids: set[int] = set()
+    seen_prompt_ids: set[int] = set()
+    for draft in published_drafts:
+        asset = draft.asset
+        prompt = asset.prompt if asset else None
+        if asset and asset.id not in seen_asset_ids:
+            _delete_asset_files(asset)
+            seen_asset_ids.add(asset.id)
+        db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft.id).delete()
+        db.delete(draft)
+        if asset is not None and asset.id in seen_asset_ids:
+            db.delete(asset)
+        if prompt is not None and prompt.id not in seen_prompt_ids:
+            seen_prompt_ids.add(prompt.id)
+            db.delete(prompt)
+
+    db.commit()
+    return {"ok": True, "deleted": deleted}
 
 
 @router.delete("/drafts")

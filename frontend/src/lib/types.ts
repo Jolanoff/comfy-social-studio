@@ -50,4 +50,4 @@ export type PersistedPromptState = {
   negativePrompt: string
 }
 
-export type ActiveView = 'gallery' | 'favorites' | 'characters' | 'schedule'
+export type ActiveView = 'gallery' | 'favorites' | 'characters' | 'schedule' | 'published'

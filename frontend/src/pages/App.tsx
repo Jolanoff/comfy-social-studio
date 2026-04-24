@@ -310,13 +310,14 @@ export function App() {
     }
   }
 
-  async function runAllScheduledNow() {
+  async function publishScheduledDraftNow(draftId: number) {
     try {
       setBusy(true)
       setError(null)
-      const res = await fetch(`${API_BASE}/schedule/run-all-today`, {
+      const res = await fetch(`${API_BASE}/schedule/${draftId}/publish-now`, {
         method: 'POST',
-        headers: API_HEADERS,
+        headers: { 'Content-Type': 'application/json', ...API_HEADERS },
+        body: JSON.stringify({}),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.detail || `Publishing failed with ${res.status}`)
@@ -324,10 +325,25 @@ export function App() {
       if (data?.failed?.length) {
         setError(data.failed.map((item: { draft_id?: number; platform?: string; error_message?: string }) => `Draft ${item.draft_id || '?'} ${item.platform || ''}: ${item.error_message || 'Unknown publish error'}`).join(' | '))
       } else if (!data?.published?.length) {
-        setError('No scheduled posts were available to publish.')
+        setError('This scheduled post was not ready to publish.')
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to publish scheduled posts instantly')
+      setError(err instanceof Error ? err.message : 'Failed to publish scheduled post now')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function deleteAllPublishedDrafts() {
+    try {
+      setBusy(true)
+      setError(null)
+      const res = await fetch(`${API_BASE}/published`, { method: 'DELETE', headers: API_HEADERS })
+      if (!res.ok) throw new Error(`Delete published failed with ${res.status}`)
+      await loadDrafts({ silent: true })
+      setActiveView('published')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete published posts')
     } finally {
       setBusy(false)
     }
@@ -503,7 +519,8 @@ export function App() {
   }
 
   const approvedDrafts = drafts.filter((draft) => draft.requires_review === false)
-  const visibleDrafts = activeView === 'favorites' ? favorites : drafts
+  const publishedDrafts = drafts.filter((draft) => draft.status === 'published')
+  const visibleDrafts = activeView === 'favorites' ? favorites : activeView === 'published' ? publishedDrafts : drafts
 
   return (
     <main className="min-h-screen bg-slate-950 bg-[radial-gradient(circle_at_top,_rgba(99,102,241,0.20),_transparent_35%),radial-gradient(circle_at_right,_rgba(236,72,153,0.14),_transparent_30%)] text-slate-100">
@@ -518,6 +535,7 @@ export function App() {
             <button onClick={() => setActiveView('favorites')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'favorites' ? 'bg-amber-500 text-slate-950' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Favorites ({favorites.length})</button>
             <button onClick={() => setActiveView('characters')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'characters' ? 'bg-sky-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Saved characters ({characters.length})</button>
             <button onClick={() => setActiveView('schedule')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'schedule' ? 'bg-fuchsia-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Schedule ({approvedDrafts.length})</button>
+            <button onClick={() => setActiveView('published')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'published' ? 'bg-emerald-500 text-slate-950' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Published ({publishedDrafts.length})</button>
             <button onClick={() => loadDrafts({ silent: true })} disabled={busy || refreshing} className="inline-flex items-center justify-center rounded-2xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50">{refreshing ? 'Refreshing…' : 'Refresh'}</button>
           </div>
         </div>
@@ -586,11 +604,13 @@ export function App() {
                 onSchedule={scheduleDraft}
                 onUpdateSchedule={updateScheduledDraft}
                 onRunNow={runScheduleNow}
-                onRunAllScheduledNow={runAllScheduledNow}
+                onPublishNow={publishScheduledDraftNow}
                 onDeleteScheduledDraft={requestDeleteScheduledDraft}
                 onOpenUpload={() => setShowUploadModal(true)}
                 busy={busy}
               />
+            ) : activeView === 'published' ? (
+              publishedDrafts.length === 0 ? <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">No published posts yet.</div> : <div className="space-y-4"><div className="flex justify-end"><button onClick={deleteAllPublishedDrafts} disabled={busy || publishedDrafts.length === 0} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Delete all published</button></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{publishedDrafts.map((draft) => <DraftCard key={draft.id} draft={draft} backendOrigin={backendOrigin} busy={busy} onApprove={approveDraft} onReject={rejectApprovedDraft} onDelete={requestDeleteDraft} onToggleFavorite={toggleFavorite} onViewDetails={setSelectedDraft} onSaveCharacter={saveCharacter} />)}</div></div>
             ) : activeView === 'characters' ? (
               characters.length === 0 ? <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">No saved characters yet. Save one from a draft you like or create one manually above.</div> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{characters.map((character) => <CharacterCard key={character.id} character={character} backendOrigin={backendOrigin} onUse={applyCharacter} onDelete={requestDeleteCharacter} onUploadImage={uploadCharacterImage} />)}</div>
             ) : visibleDrafts.length === 0 ? (
