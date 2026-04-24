@@ -10,7 +10,7 @@ import { UploadImageModal } from '../components/UploadImageModal'
 import { API_BASE, API_HEADERS } from '../lib/api'
 import { applyThemePrompt, buildThemeId, loadThemes, saveThemes, stripThemePrompt, type PromptTheme } from '../lib/themes'
 import type { ActiveView, Draft, PlatformConnection, SavedCharacter } from '../lib/types'
-import { defaultNegative, loadStoredPrompts } from '../lib/utils'
+import { defaultNegative, formatTimestamp, loadStoredPrompts } from '../lib/utils'
 
 type PendingDelete =
   | { type: 'theme'; id: string; title: string; description: string }
@@ -520,7 +520,8 @@ export function App() {
 
   const approvedDrafts = drafts.filter((draft) => draft.requires_review === false)
   const publishedDrafts = drafts.filter((draft) => draft.status === 'published')
-  const visibleDrafts = activeView === 'favorites' ? favorites : activeView === 'published' ? publishedDrafts : drafts
+  const galleryDrafts = drafts.filter((draft) => draft.requires_review || draft.status === 'generated' || draft.status === 'draft')
+  const visibleDrafts = activeView === 'favorites' ? favorites : activeView === 'published' ? publishedDrafts : activeView === 'gallery' ? galleryDrafts : drafts
 
   return (
     <main className="min-h-screen bg-slate-950 bg-[radial-gradient(circle_at_top,_rgba(99,102,241,0.20),_transparent_35%),radial-gradient(circle_at_right,_rgba(236,72,153,0.14),_transparent_30%)] text-slate-100">
@@ -531,7 +532,7 @@ export function App() {
             <p className="text-sm text-slate-400">Advanced ComfyUI workflow, remote-safe generation, and fast review.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => setActiveView('gallery')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'gallery' ? 'bg-indigo-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Gallery ({drafts.length})</button>
+            <button onClick={() => setActiveView('gallery')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'gallery' ? 'bg-indigo-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Gallery ({galleryDrafts.length})</button>
             <button onClick={() => setActiveView('favorites')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'favorites' ? 'bg-amber-500 text-slate-950' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Favorites ({favorites.length})</button>
             <button onClick={() => setActiveView('characters')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'characters' ? 'bg-sky-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Saved characters ({characters.length})</button>
             <button onClick={() => setActiveView('schedule')} className={`rounded-2xl px-3 py-2 text-sm font-medium transition ${activeView === 'schedule' ? 'bg-fuchsia-500 text-white' : 'border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:bg-slate-800'}`}>Schedule ({approvedDrafts.length})</button>
@@ -542,8 +543,8 @@ export function App() {
 
         {error && <div className="rounded-2xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-sm text-red-200"><span className="font-semibold">Something broke:</span> {error}</div>}
 
-        <div className={`grid gap-6 ${activeView === 'schedule' ? '' : 'lg:grid-cols-[420px_minmax(0,1fr)]'}`}>
-          {activeView !== 'schedule' && <section className="rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 backdrop-blur lg:sticky lg:top-4 lg:h-fit">
+        <div className={`grid gap-6 ${activeView === 'schedule' || activeView === 'published' ? '' : 'lg:grid-cols-[420px_minmax(0,1fr)]'}`}>
+          {activeView !== 'schedule' && activeView !== 'published' && <section className="rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 backdrop-blur lg:sticky lg:top-4 lg:h-fit">
             <div className="mb-5 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold">Create draft</h2>
@@ -610,7 +611,7 @@ export function App() {
                 busy={busy}
               />
             ) : activeView === 'published' ? (
-              publishedDrafts.length === 0 ? <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">No published posts yet.</div> : <div className="space-y-4"><div className="flex justify-end"><button onClick={deleteAllPublishedDrafts} disabled={busy || publishedDrafts.length === 0} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Delete all published</button></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{publishedDrafts.map((draft) => <DraftCard key={draft.id} draft={draft} backendOrigin={backendOrigin} busy={busy} onApprove={approveDraft} onReject={rejectApprovedDraft} onDelete={requestDeleteDraft} onToggleFavorite={toggleFavorite} onViewDetails={setSelectedDraft} onSaveCharacter={saveCharacter} />)}</div></div>
+              publishedDrafts.length === 0 ? <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">No published posts yet.</div> : <div className="space-y-4 rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20"><div className="flex items-center justify-between gap-4"><div><h2 className="text-lg font-semibold text-slate-100">Published posts</h2><p className="mt-1 text-sm text-slate-400">Clean history view with fast removal.</p></div><button onClick={deleteAllPublishedDrafts} disabled={busy || publishedDrafts.length === 0} className="rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Delete all published</button></div><div className="overflow-hidden rounded-2xl border border-slate-800"><table className="min-w-full divide-y divide-slate-800 text-sm"><thead className="bg-slate-950/80 text-left text-xs uppercase tracking-[0.16em] text-slate-400"><tr><th className="px-4 py-3">Post</th><th className="px-4 py-3">Platforms</th><th className="px-4 py-3">Published</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead><tbody className="divide-y divide-slate-800 bg-slate-950/40">{publishedDrafts.map((draft) => <tr key={draft.id} className="align-top"><td className="px-4 py-3"><div className="font-semibold text-slate-100">{draft.title}</div><div className="mt-1 max-w-xl text-xs text-slate-400 line-clamp-2">{draft.caption}</div></td><td className="px-4 py-3 text-slate-300">{draft.target_platforms.join(', ') || '—'}</td><td className="px-4 py-3 text-slate-300">{formatTimestamp(draft.updated_at) || '—'}</td><td className="px-4 py-3"><span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-xs font-semibold text-emerald-200">{draft.status}</span></td><td className="px-4 py-3"><div className="flex justify-end gap-2"><button onClick={() => setSelectedDraft(draft)} className="rounded-2xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-900">View</button><button onClick={() => requestDeleteDraft(draft.id)} disabled={busy} className="rounded-2xl border border-red-900 bg-red-950/40 px-3 py-2 text-xs font-semibold text-red-200 transition hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-50">Delete</button></div></td></tr>)}</tbody></table></div></div>
             ) : activeView === 'characters' ? (
               characters.length === 0 ? <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-8 text-sm text-slate-400 shadow-2xl shadow-black/20">No saved characters yet. Save one from a draft you like or create one manually above.</div> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{characters.map((character) => <CharacterCard key={character.id} character={character} backendOrigin={backendOrigin} onUse={applyCharacter} onDelete={requestDeleteCharacter} onUploadImage={uploadCharacterImage} />)}</div>
             ) : visibleDrafts.length === 0 ? (

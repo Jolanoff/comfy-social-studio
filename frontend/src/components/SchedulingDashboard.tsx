@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { ConfirmModal } from './ConfirmModal'
 import { SchedulePostModal } from './SchedulePostModal'
 import type { Draft, PlatformConnection } from '../lib/types'
+import { amsterdamInputToUtcIso, formatTimestamp, utcToAmsterdamInputValue } from '../lib/utils'
 
 function startOfMonth(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1)
@@ -37,33 +38,25 @@ function buildCalendarDays(date: Date) {
 }
 
 function toLocalInputValue(iso: string | null | undefined) {
-  if (!iso) return ''
-  const date = new Date(iso)
-  const offset = date.getTimezoneOffset()
-  const local = new Date(date.getTime() - offset * 60000)
-  return local.toISOString().slice(0, 16)
+  return utcToAmsterdamInputValue(iso)
 }
 
 function toUtcIso(value: string) {
-  if (!value) return null
-  return new Date(value).toISOString()
+  return amsterdamInputToUtcIso(value)
 }
 
 function nowLocalInputValue() {
-  const now = new Date()
-  const offset = now.getTimezoneOffset()
-  const local = new Date(now.getTime() - offset * 60000)
-  return local.toISOString().slice(0, 16)
+  return utcToAmsterdamInputValue(new Date().toISOString())
 }
 
 function formatSlotTime(iso: string | null | undefined) {
   if (!iso) return 'Not scheduled'
-  return new Intl.DateTimeFormat(undefined, {
+  return formatTimestamp(iso, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(new Date(iso))
+  }) || 'Not scheduled'
 }
 
 function localDateKey(dateLike: Date | string) {
@@ -174,6 +167,10 @@ export function SchedulingDashboard({
   function openScheduleModal(date?: Date) {
     setEditingDraftId(null)
     setSelectedDraftIds([])
+    setTitle('')
+    setCaption('')
+    setHashtags('')
+    setSelectedPlatforms(connectedPlatformNames.includes('instagram') ? ['instagram'] : connectedPlatformNames.slice(0, 1))
     if (date) {
       const today = new Date()
       const base = date < new Date(today.getFullYear(), today.getMonth(), today.getDate()) ? today : date
@@ -217,7 +214,7 @@ export function SchedulingDashboard({
             </div>
             <div className="flex gap-2">
               <button onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))} className="rounded-2xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-200 transition hover:border-slate-500 hover:bg-slate-800">←</button>
-              <div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-2 text-sm font-medium text-slate-100">{cursor.toLocaleString(undefined, { month: 'long', year: 'numeric' })}</div>
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-2 text-sm font-medium text-slate-100">{formatTimestamp(new Date(Date.UTC(cursor.getFullYear(), cursor.getMonth(), 1)).toISOString(), { month: 'long', year: 'numeric', day: undefined, hour: undefined, minute: undefined })}</div>
               <button onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))} className="rounded-2xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-200 transition hover:border-slate-500 hover:bg-slate-800">→</button>
             </div>
           </div>
@@ -362,6 +359,7 @@ export function SchedulingDashboard({
           selectedDraftIds={selectedDraftIds}
           setSelectedDraftIds={setSelectedDraftIds}
           selectedDrafts={selectedDrafts}
+          existingImageDraft={editingDraft && editingDraft.image_url ? editingDraft : null}
           backendOrigin={backendOrigin}
           title={title}
           setTitle={setTitle}
@@ -381,7 +379,8 @@ export function SchedulingDashboard({
           submitLabel={editingDraftId ? 'Save changes' : 'Schedule post'}
           description={editingDraftId ? 'Edit the scheduled post, platforms, text, images, or publish time.' : 'Write the post, choose platforms, and optionally attach images. Instagram needs at least one image, X does not.'}
           onSchedule={() => {
-            const payload = { title, caption, hashtags, scheduled_for: toUtcIso(scheduledFor) || '', target_platforms: selectedPlatforms, draft_ids: selectedDraftIds }
+            const effectiveDraftIds = selectedDraftIds.length ? selectedDraftIds : (editingDraft && editingDraft.image_url ? [editingDraft.id] : [])
+            const payload = { title, caption, hashtags, scheduled_for: toUtcIso(scheduledFor) || '', target_platforms: selectedPlatforms, draft_ids: effectiveDraftIds }
             if (editingDraftId) {
               onUpdateSchedule(editingDraftId, payload)
             } else {

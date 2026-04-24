@@ -6,6 +6,7 @@ type Props = {
   selectedDraftIds: number[]
   setSelectedDraftIds: (ids: number[]) => void
   selectedDrafts: Draft[]
+  existingImageDraft?: Draft | null
   backendOrigin: string
   title: string
   setTitle: (value: string) => void
@@ -40,6 +41,7 @@ export function SchedulePostModal({
   selectedDraftIds,
   setSelectedDraftIds,
   selectedDrafts,
+  existingImageDraft,
   backendOrigin,
   title,
   setTitle,
@@ -61,7 +63,7 @@ export function SchedulePostModal({
   submitLabel = 'Schedule post',
   description = 'Write the post, choose platforms, and optionally attach images. Instagram needs at least one image, X does not.',
 }: Props) {
-  const leadDraft = selectedDrafts[0] || null
+  const leadDraft = selectedDrafts[0] || existingImageDraft || null
   const connectedPlatforms = platforms.filter((platform) => platform.connected)
 
   function toggleDraft(id: number) {

@@ -35,9 +35,57 @@ export function truncateText(value: string | null | undefined, limit: number) {
   return safe.length > limit ? `${safe.slice(0, limit).trim()}…` : safe
 }
 
-export function formatTimestamp(value?: string | null) {
+const AMSTERDAM_TIMEZONE = 'Europe/Amsterdam'
+
+export function formatTimestamp(value?: string | null, options?: Intl.DateTimeFormatOptions) {
   if (!value) return null
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return null
-  return date.toLocaleString()
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: AMSTERDAM_TIMEZONE,
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    ...options,
+  }).format(date)
+}
+
+export function utcToAmsterdamInputValue(iso: string | null | undefined) {
+  const date = iso ? new Date(iso) : new Date()
+  if (Number.isNaN(date.getTime())) return ''
+  const parts = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: AMSTERDAM_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value || '00'
+  return `${pick('year')}-${pick('month')}-${pick('day')}T${pick('hour')}:${pick('minute')}`
+}
+
+export function amsterdamInputToUtcIso(value: string) {
+  if (!value) return null
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/)
+  if (!match) return null
+  const [, year, month, day, hour, minute] = match
+  const approxUtc = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute)))
+  const amsterdamLocal = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: AMSTERDAM_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(approxUtc)
+  const pick = (type: string) => amsterdamLocal.find((part) => part.type === type)?.value || '00'
+  const renderedUtc = Date.UTC(Number(pick('year')), Number(pick('month')) - 1, Number(pick('day')), Number(pick('hour')), Number(pick('minute')))
+  const wantedUtc = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute))
+  const corrected = new Date(approxUtc.getTime() - (renderedUtc - wantedUtc))
+  return corrected.toISOString()
 }
