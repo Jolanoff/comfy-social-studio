@@ -143,10 +143,14 @@ export function SchedulingDashboard({
   }, [scheduledDrafts])
 
   const editingDraft = editingDraftId ? scheduledDrafts.find((draft) => draft.id === editingDraftId) ?? null : null
+  const scheduledForIso = toUtcIso(scheduledFor)
+  const minDateTimeIso = toUtcIso(minDateTime)
   const canSchedule = Boolean(
     scheduledFor &&
     selectedPlatforms.length > 0 &&
-    new Date(scheduledFor) >= new Date(minDateTime) &&
+    scheduledForIso &&
+    minDateTimeIso &&
+    new Date(scheduledForIso) >= new Date(minDateTimeIso) &&
     title.trim() &&
     (!selectedPlatforms.includes('instagram') || selectedDraftIds.length > 0 || Boolean(editingDraft?.image_url))
   )
