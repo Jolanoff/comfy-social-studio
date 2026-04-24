@@ -49,6 +49,13 @@ function nowLocalInputValue() {
   return utcToAmsterdamInputValue(new Date().toISOString())
 }
 
+function currentAmsterdamDate() {
+  const stamp = utcToAmsterdamInputValue(new Date().toISOString())
+  const [datePart] = stamp.split('T')
+  const [year, month, day] = datePart.split('-').map(Number)
+  return new Date(year, (month || 1) - 1, day || 1)
+}
+
 function formatSlotTime(iso: string | null | undefined) {
   if (!iso) return 'Not scheduled'
   return formatTimestamp(iso, {
@@ -176,8 +183,8 @@ export function SchedulingDashboard({
     setHashtags('')
     setSelectedPlatforms(connectedPlatformNames.includes('instagram') ? ['instagram'] : connectedPlatformNames.slice(0, 1))
     if (date) {
-      const today = new Date()
-      const base = date < new Date(today.getFullYear(), today.getMonth(), today.getDate()) ? today : date
+      const today = currentAmsterdamDate()
+      const base = date < today ? today : date
       const next = new Date(base)
       next.setHours(12, 0, 0, 0)
       const year = next.getFullYear()
@@ -195,7 +202,7 @@ export function SchedulingDashboard({
     const current = draft.scheduled_for ? new Date(draft.scheduled_for) : new Date()
     const next = new Date(date)
     next.setHours(current.getHours(), current.getMinutes(), 0, 0)
-    if (next < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) return
+    if (next < currentAmsterdamDate()) return
     onUpdateSchedule(draft.id, {
       title: draft.title,
       caption: draft.caption,
@@ -231,7 +238,7 @@ export function SchedulingDashboard({
             {calendarDays.map(({ key, date, inMonth }) => {
               const dateKey = localDateKey(date)
               const items = draftsByDate.get(dateKey) ?? []
-              const isPast = date < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
+              const isPast = date < currentAmsterdamDate()
               return (
                 <div
                   key={key}
