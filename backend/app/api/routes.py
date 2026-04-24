@@ -255,7 +255,12 @@ def update_scheduled_post(draft_id: int, request: ScheduledPostCreate, db: Sessi
         raise HTTPException(status_code=400, detail="Only approved images can be scheduled")
     if request.scheduled_for.date() < datetime.utcnow().date():
         raise HTTPException(status_code=400, detail="Cannot schedule a post in the past")
-    if "instagram" in request.target_platforms and not request.draft_ids and not (draft.asset and draft.asset.file_path):
+
+    selected_ids = request.draft_ids or []
+    if not selected_ids and draft.asset and draft.asset.file_path:
+        selected_ids = draft.carousel_draft_ids if hasattr(draft, "carousel_draft_ids") and draft.carousel_draft_ids else [draft.id]
+
+    if "instagram" in request.target_platforms and not selected_ids:
         raise HTTPException(status_code=400, detail="Instagram requires at least one image")
 
     if request.title is not None:
@@ -268,23 +273,31 @@ def update_scheduled_post(draft_id: int, request: ScheduledPostCreate, db: Sessi
     draft.scheduled_for = request.scheduled_for
     draft.status = PostStatus.scheduled
 
-    selected_ids = request.draft_ids or [draft.id]
+    selected_drafts: list[PostDraft] = []
     draft_asset_ids: list[int] = []
     for selected_id in selected_ids:
         extra = db.query(PostDraft).filter(PostDraft.id == selected_id).first()
-        if not extra or extra.requires_review or not extra.asset:
-            raise HTTPException(status_code=400, detail="All carousel items must be approved drafts with assets")
+        if not extra or extra.requires_review or not extra.asset or not extra.asset.file_path:
+            raise HTTPException(status_code=400, detail="All selected images must be approved drafts with assets")
+        selected_drafts.append(extra)
         draft_asset_ids.append(extra.asset_id)
+
+    if selected_drafts:
+        lead_draft = selected_drafts[0]
+        draft.asset_id = lead_draft.asset_id
 
     publishing_service.refresh_schedule(db, draft)
     deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft.id).all()
     for delivery in deliveries:
         existing_payload = json.loads(delivery.payload_json or "{}")
-        if delivery.platform == "instagram" and len(selected_ids) > 1:
-            existing_payload["carousel"] = {
-                "carousel_draft_ids": selected_ids,
-                "carousel_asset_ids": draft_asset_ids,
-            }
+        if delivery.platform == "instagram" and draft_asset_ids:
+            if len(selected_ids) > 1:
+                existing_payload["carousel"] = {
+                    "carousel_draft_ids": selected_ids,
+                    "carousel_asset_ids": draft_asset_ids,
+                }
+            else:
+                existing_payload.pop("carousel", None)
         else:
             existing_payload.pop("carousel", None)
         delivery.payload_json = json.dumps(existing_payload)

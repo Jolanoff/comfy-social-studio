@@ -125,10 +125,10 @@ export function SchedulePostModal({
         </div>
 
         <div className="space-y-4">
-            {selectedDraftIds.length > 0 && leadDraft && (
+            {leadDraft && (
               <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
                 <div className="text-sm font-semibold text-slate-100">Lead image</div>
-                <div className="mt-2 text-xs text-slate-400">The first selected image anchors the post metadata.</div>
+                <div className="mt-2 text-xs text-slate-400">The first selected image anchors the post metadata. You can fully edit text, time, platforms, and swap or add images here.</div>
                 <div className="mt-3 text-xs text-slate-400">Instagram needs at least one selected image. X can post text only.</div>
               </div>
             )}

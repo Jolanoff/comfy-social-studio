@@ -166,9 +166,9 @@ export function SchedulingDashboard({
     const carouselIds = draft.carousel_draft_ids?.length ? draft.carousel_draft_ids : (draft.image_url ? [draft.id] : [])
     setEditingDraftId(draft.id)
     setSelectedDraftIds(carouselIds)
-    setTitle(draft.title)
-    setCaption(draft.caption)
-    setHashtags(draft.hashtags)
+    setTitle(draft.title || '')
+    setCaption(draft.caption || '')
+    setHashtags(draft.hashtags || '')
     setScheduledFor(toLocalInputValue(draft.scheduled_for) || nowLocalInputValue())
     const nextPlatforms = (draft.target_platforms?.length ? draft.target_platforms : ['instagram']).filter((platform) => connectedPlatformNames.includes(platform))
     setSelectedPlatforms(nextPlatforms.length ? nextPlatforms : (connectedPlatformNames.includes('instagram') ? ['instagram'] : connectedPlatformNames.slice(0, 1)))
@@ -390,7 +390,7 @@ export function SchedulingDashboard({
           submitLabel={editingDraftId ? 'Save changes' : 'Schedule post'}
           description={editingDraftId ? 'Edit the scheduled post, platforms, text, images, or publish time.' : 'Write the post, choose platforms, and optionally attach images. Instagram needs at least one image, X does not.'}
           onSchedule={() => {
-            const effectiveDraftIds = selectedDraftIds.length ? selectedDraftIds : (editingDraft && editingDraft.image_url ? [editingDraft.id] : [])
+            const effectiveDraftIds = selectedDraftIds.length ? selectedDraftIds : []
             const payload = { title, caption, hashtags, scheduled_for: toUtcIso(scheduledFor) || '', target_platforms: selectedPlatforms, draft_ids: effectiveDraftIds }
             if (editingDraftId) {
               onUpdateSchedule(editingDraftId, payload)
