@@ -45,11 +45,14 @@ async def create_draft(request: GenerateRequest, db: Session = Depends(get_db)):
     )
 
 
-@router.post("/drafts/upload", response_model=DraftResponse)
+@router.post("/drafts/upload")
 async def upload_draft(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
+    if file.content_type and not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Upload must be an image file")
+
     suffix = Path(file.filename or "upload.png").suffix or ".png"
     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
         shutil.copyfileobj(file.file, tmp)
@@ -76,14 +79,20 @@ async def upload_draft(
         caption="",
         hashtags="",
         tone="manual",
-        status=PostStatus.draft,
-        requires_review=True,
+        status=PostStatus.approved,
+        requires_review=False,
         target_platforms=json.dumps([]),
     )
     db.add(draft)
+    db.flush()
+    try:
+        publishing_service.ensure_public_image_for_draft(db, draft)
+    except Exception as exc:
+        metadata["public_image_error"] = str(exc)
+        asset.metadata_json = json.dumps(metadata)
     db.commit()
     db.refresh(draft)
-    return DraftResponse(id=draft.id, title=draft.title, caption=draft.caption, hashtags=draft.hashtags, tone=draft.tone, status=draft.status.value, target_platforms=json.loads(draft.target_platforms), scheduled_for=draft.scheduled_for)
+    return serialize_draft(draft)
 
 
 @router.get("/drafts")

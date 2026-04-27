@@ -16,6 +16,7 @@ type PendingDelete =
   | { type: 'theme'; id: string; title: string; description: string }
   | { type: 'character'; id: number; title: string; description: string }
   | { type: 'draft'; id: number; title: string; description: string }
+  | { type: 'scheduled-draft'; id: number; title: string; description: string }
   | { type: 'drafts'; title: string; description: string }
   | null
 
@@ -165,7 +166,8 @@ export function App() {
         headers: API_HEADERS,
         body: formData,
       })
-      if (!res.ok) throw new Error(`Image upload failed with ${res.status}`)
+      const data = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(data?.detail || `Image upload failed with ${res.status}`)
       setShowUploadModal(false)
       setUploadFile(null)
       await loadDrafts({ silent: true })
