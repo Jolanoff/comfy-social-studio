@@ -25,7 +25,7 @@ class PublishContent:
     title: str
     caption: str
     hashtags: str
-    media_path: str
+    media_path: str | None = None
     scheduled_for: datetime | None = None
 
 
@@ -84,7 +84,7 @@ class BaseConnector:
 
     def publish(self, content: PublishContent) -> PublishResult:
         payload = self.build_payload(content)
-        media_name = Path(content.media_path).name
+        media_name = Path(content.media_path).name if content.media_path else None
         external_id = f"{self.platform_name}-{int(datetime.utcnow().timestamp())}"
         return PublishResult(
             external_id=external_id,
@@ -130,6 +130,29 @@ class InstagramConnector(BaseConnector):
 class XConnector(BaseConnector):
     platform_name = "x"
     display_name = "X"
+
+    def status(self) -> ConnectionStatus:
+        oauth_configured = bool(settings.x_client_id)
+        env_token_configured = bool(settings.x_access_token)
+        env_oauth1_configured = bool(
+            settings.x_consumer_key and settings.x_consumer_secret and settings.x_access_token and settings.x_access_token_secret
+        )
+        connected = bool(self.token)
+        if not env_token_configured and not env_oauth1_configured and not oauth_configured:
+            return ConnectionStatus(
+                platform=self.platform_name,
+                connected=False,
+                message="X is not configured on the backend",
+            )
+        return ConnectionStatus(
+            platform=self.platform_name,
+            connected=connected,
+            account_label=settings.x_account_label or "X account",
+            account_handle=settings.x_account_handle if connected else None,
+            last_synced_at=datetime.utcnow().isoformat() if connected else None,
+            message="Ready for scheduled posting" if connected else "Connect X to enable posting",
+            source="env-oauth1" if env_oauth1_configured else ("env" if env_token_configured else "oauth"),
+        )
 
 
 class TikTokConnector(BaseConnector):

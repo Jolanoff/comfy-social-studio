@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { ConfirmModal } from './ConfirmModal'
 import { SchedulePostModal } from './SchedulePostModal'
 import type { Draft, PlatformConnection } from '../lib/types'
+import { amsterdamInputToUtcIso, formatTimestamp, utcToAmsterdamInputValue } from '../lib/utils'
 
 function startOfMonth(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1)
@@ -37,33 +38,32 @@ function buildCalendarDays(date: Date) {
 }
 
 function toLocalInputValue(iso: string | null | undefined) {
-  if (!iso) return ''
-  const date = new Date(iso)
-  const offset = date.getTimezoneOffset()
-  const local = new Date(date.getTime() - offset * 60000)
-  return local.toISOString().slice(0, 16)
+  return utcToAmsterdamInputValue(iso)
 }
 
 function toUtcIso(value: string) {
-  if (!value) return null
-  return new Date(value).toISOString()
+  return amsterdamInputToUtcIso(value)
 }
 
 function nowLocalInputValue() {
-  const now = new Date()
-  const offset = now.getTimezoneOffset()
-  const local = new Date(now.getTime() - offset * 60000)
-  return local.toISOString().slice(0, 16)
+  return utcToAmsterdamInputValue(new Date().toISOString())
+}
+
+function currentAmsterdamDate() {
+  const stamp = utcToAmsterdamInputValue(new Date().toISOString())
+  const [datePart] = stamp.split('T')
+  const [year, month, day] = datePart.split('-').map(Number)
+  return new Date(year, (month || 1) - 1, day || 1)
 }
 
 function formatSlotTime(iso: string | null | undefined) {
   if (!iso) return 'Not scheduled'
-  return new Intl.DateTimeFormat(undefined, {
+  return formatTimestamp(iso, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(new Date(iso))
+  }) || 'Not scheduled'
 }
 
 function localDateKey(dateLike: Date | string) {
@@ -92,6 +92,7 @@ type SchedulePayload = {
 
 export function SchedulingDashboard({
   approvedDrafts,
+  allDrafts,
   backendOrigin,
   platforms,
   onConnectPlatform,
@@ -100,10 +101,12 @@ export function SchedulingDashboard({
   onUpdateSchedule,
   onRunNow,
   busy,
-  onRunAllScheduledNow,
+  onPublishNow,
   onDeleteScheduledDraft,
+  onOpenUpload,
 }: {
   approvedDrafts: Draft[]
+  allDrafts: Draft[]
   backendOrigin: string
   platforms: PlatformConnection[]
   onConnectPlatform: (platform: string) => void
@@ -112,11 +115,12 @@ export function SchedulingDashboard({
   onUpdateSchedule: (draftId: number, payload: SchedulePayload) => void
   onRunNow: () => void
   busy: boolean
-  onRunAllScheduledNow: () => void
+  onPublishNow: (draftId: number) => void
   onDeleteScheduledDraft: (id: number) => void
+  onOpenUpload: () => void
 }) {
   const [cursor, setCursor] = useState(() => new Date())
-  const [selectedDraftIds, setSelectedDraftIds] = useState<number[]>(approvedDrafts[0] ? [approvedDrafts[0].id] : [])
+  const [selectedDraftIds, setSelectedDraftIds] = useState<number[]>([])
   const [scheduledFor, setScheduledFor] = useState(() => toLocalInputValue(approvedDrafts[0]?.scheduled_for) || nowLocalInputValue())
   const [caption, setCaption] = useState(approvedDrafts[0]?.caption ?? '')
   const [title, setTitle] = useState(approvedDrafts[0]?.title ?? '')
@@ -127,26 +131,13 @@ export function SchedulingDashboard({
   const [editingDraftId, setEditingDraftId] = useState<number | null>(null)
   const [draggingDraftId, setDraggingDraftId] = useState<number | null>(null)
 
-  const scheduledDrafts = useMemo(() => approvedDrafts.filter((draft) => draft.scheduled_for), [approvedDrafts])
-  const selectedDrafts = approvedDrafts.filter((draft) => selectedDraftIds.includes(draft.id))
-  const leadDraft = selectedDrafts[0] ?? approvedDrafts[0] ?? null
+  const scheduledDrafts = useMemo(() => approvedDrafts.filter((draft) => draft.scheduled_for && draft.status !== 'published'), [approvedDrafts])
+  const selectableDrafts = useMemo(() => allDrafts.filter((draft) => Boolean(draft.image_url)), [allDrafts])
+  const selectedDrafts = selectableDrafts.filter((draft) => selectedDraftIds.includes(draft.id))
+  const leadDraft = selectedDrafts[0] ?? null
   const calendarDays = useMemo(() => buildCalendarDays(cursor), [cursor])
   const minDateTime = nowLocalInputValue()
   const connectedPlatformNames = useMemo(() => platforms.filter((platform) => platform.connected).map((platform) => platform.platform), [platforms])
-
-  React.useEffect(() => {
-    if (!leadDraft && approvedDrafts[0]) {
-      setSelectedDraftIds([approvedDrafts[0].id])
-      return
-    }
-    if (!leadDraft) return
-    setTitle(leadDraft.title)
-    setCaption(leadDraft.caption)
-    setHashtags(leadDraft.hashtags)
-    setScheduledFor(toLocalInputValue(leadDraft.scheduled_for) || nowLocalInputValue())
-    const nextPlatforms = (leadDraft.target_platforms?.length ? leadDraft.target_platforms : ['instagram']).filter((platform) => connectedPlatformNames.includes(platform))
-    setSelectedPlatforms(nextPlatforms.length ? nextPlatforms : (connectedPlatformNames.includes('instagram') ? ['instagram'] : connectedPlatformNames.slice(0, 1)))
-  }, [leadDraft?.id, approvedDrafts.length, connectedPlatformNames.join('|')])
 
   const draftsByDate = useMemo(() => {
     const map = new Map<string, Draft[]>()
@@ -158,16 +149,26 @@ export function SchedulingDashboard({
     return map
   }, [scheduledDrafts])
 
-  const connectedInstagram = platforms.find((platform) => platform.platform === 'instagram')
-  const canSchedule = Boolean(leadDraft && scheduledFor && selectedPlatforms.length > 0 && connectedInstagram?.connected && selectedDraftIds.length > 0 && new Date(scheduledFor) >= new Date(minDateTime))
+  const editingDraft = editingDraftId ? scheduledDrafts.find((draft) => draft.id === editingDraftId) ?? null : null
+  const scheduledForIso = toUtcIso(scheduledFor)
+  const minDateTimeIso = toUtcIso(minDateTime)
+  const canSchedule = Boolean(
+    scheduledFor &&
+    selectedPlatforms.length > 0 &&
+    scheduledForIso &&
+    minDateTimeIso &&
+    new Date(scheduledForIso) >= new Date(minDateTimeIso) &&
+    title.trim() &&
+    (!selectedPlatforms.includes('instagram') || selectedDraftIds.length > 0 || Boolean(editingDraft?.image_url))
+  )
 
   function loadDraftIntoForm(draft: Draft) {
-    const carouselIds = draft.carousel_draft_ids?.length ? draft.carousel_draft_ids : [draft.id]
+    const carouselIds = draft.carousel_draft_ids?.length ? draft.carousel_draft_ids : (draft.image_url ? [draft.id] : [])
     setEditingDraftId(draft.id)
     setSelectedDraftIds(carouselIds)
-    setTitle(draft.title)
-    setCaption(draft.caption)
-    setHashtags(draft.hashtags)
+    setTitle(draft.title || '')
+    setCaption(draft.caption || '')
+    setHashtags(draft.hashtags || '')
     setScheduledFor(toLocalInputValue(draft.scheduled_for) || nowLocalInputValue())
     const nextPlatforms = (draft.target_platforms?.length ? draft.target_platforms : ['instagram']).filter((platform) => connectedPlatformNames.includes(platform))
     setSelectedPlatforms(nextPlatforms.length ? nextPlatforms : (connectedPlatformNames.includes('instagram') ? ['instagram'] : connectedPlatformNames.slice(0, 1)))
@@ -176,12 +177,14 @@ export function SchedulingDashboard({
 
   function openScheduleModal(date?: Date) {
     setEditingDraftId(null)
-    if (approvedDrafts[0] && selectedDraftIds.length === 0) {
-      setSelectedDraftIds([approvedDrafts[0].id])
-    }
+    setSelectedDraftIds([])
+    setTitle('')
+    setCaption('')
+    setHashtags('')
+    setSelectedPlatforms(connectedPlatformNames.includes('instagram') ? ['instagram'] : connectedPlatformNames.slice(0, 1))
     if (date) {
-      const today = new Date()
-      const base = date < new Date(today.getFullYear(), today.getMonth(), today.getDate()) ? today : date
+      const today = currentAmsterdamDate()
+      const base = date < today ? today : date
       const next = new Date(base)
       next.setHours(12, 0, 0, 0)
       const year = next.getFullYear()
@@ -199,7 +202,7 @@ export function SchedulingDashboard({
     const current = draft.scheduled_for ? new Date(draft.scheduled_for) : new Date()
     const next = new Date(date)
     next.setHours(current.getHours(), current.getMinutes(), 0, 0)
-    if (next < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) return
+    if (next < currentAmsterdamDate()) return
     onUpdateSchedule(draft.id, {
       title: draft.title,
       caption: draft.caption,
@@ -218,11 +221,11 @@ export function SchedulingDashboard({
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="text-xl font-semibold text-slate-100">Scheduling dashboard</h2>
-              <p className="mt-1 text-sm text-slate-400">Approved images only. Click a day to schedule, click an item to edit, or drag it to another day.</p>
+              <p className="mt-1 text-sm text-slate-400">Click a day to schedule, drag posts to move them, and edit each one cleanly from the queue.</p>
             </div>
             <div className="flex gap-2">
               <button onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))} className="rounded-2xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-200 transition hover:border-slate-500 hover:bg-slate-800">←</button>
-              <div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-2 text-sm font-medium text-slate-100">{cursor.toLocaleString(undefined, { month: 'long', year: 'numeric' })}</div>
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-2 text-sm font-medium text-slate-100">{formatTimestamp(new Date(Date.UTC(cursor.getFullYear(), cursor.getMonth(), 1)).toISOString(), { month: 'long', year: 'numeric', day: undefined, hour: undefined, minute: undefined })}</div>
               <button onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))} className="rounded-2xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-200 transition hover:border-slate-500 hover:bg-slate-800">→</button>
             </div>
           </div>
@@ -231,11 +234,11 @@ export function SchedulingDashboard({
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <div key={day} className="py-2">{day}</div>)}
           </div>
 
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-7 gap-2 rounded-3xl border border-slate-800 bg-slate-950/35 p-2">
             {calendarDays.map(({ key, date, inMonth }) => {
               const dateKey = localDateKey(date)
               const items = draftsByDate.get(dateKey) ?? []
-              const isPast = date < new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
+              const isPast = date < currentAmsterdamDate()
               return (
                 <div
                   key={key}
@@ -279,18 +282,17 @@ export function SchedulingDashboard({
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-lg font-semibold text-slate-100">Scheduled queue</h3>
-                <p className="text-sm text-slate-400">Preview, edit, publish, or remove scheduled items.</p>
+                <p className="text-sm text-slate-400">Edit, post now, or remove each scheduled item individually.</p>
               </div>
               <div className="flex gap-2">
                 <button onClick={onRunNow} disabled={busy} className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50">Run due posts now</button>
-                <button onClick={onRunAllScheduledNow} disabled={busy} className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 text-sm font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/20 disabled:cursor-not-allowed disabled:opacity-50">Publish all scheduled now</button>
-                <button onClick={() => openScheduleModal()} disabled={busy || approvedDrafts.length === 0} className="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-50">New scheduled post</button>
+                <button onClick={() => openScheduleModal()} disabled={busy} className="rounded-2xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-50">New scheduled post</button>
               </div>
             </div>
             {scheduledDrafts.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-800 p-4 text-sm text-slate-400">No scheduled posts yet. Click a day in the calendar to add one.</div>
             ) : (
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="grid gap-3 xl:grid-cols-2">
                 {scheduledDrafts.map((draft) => {
                   const imageSrc = draft.image_url ? `${backendOrigin}${draft.image_url}` : null
                   return (
@@ -310,8 +312,9 @@ export function SchedulingDashboard({
                         </div>
                         {draft.delivery_error_message && <div className="mt-2 rounded-xl border border-red-500/30 bg-red-500/10 px-2 py-2 text-[11px] text-red-200">{draft.delivery_error_message}</div>}
                         {draft.carousel_draft_ids && draft.carousel_draft_ids.length > 1 && <div className="mt-2 text-[11px] text-fuchsia-300">Carousel with {draft.carousel_draft_ids.length} images</div>}
-                        <div className="mt-3 flex justify-end gap-2">
+                        <div className="mt-3 flex flex-wrap justify-end gap-2">
                           <button onClick={() => loadDraftIntoForm(draft)} className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 text-xs font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/20">Edit</button>
+                          <button onClick={() => onPublishNow(draft.id)} disabled={busy} className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50">Post now</button>
                           <button onClick={() => setDeleteDraftId(draft.id)} className="rounded-2xl border border-red-900 bg-red-950/40 px-3 py-2 text-xs font-semibold text-red-200 transition hover:bg-red-950/60">Delete scheduled post</button>
                         </div>
                       </div>
@@ -363,10 +366,11 @@ export function SchedulingDashboard({
 
       {showScheduleModal && (
         <SchedulePostModal
-          approvedDrafts={approvedDrafts}
+          availableDrafts={selectableDrafts}
           selectedDraftIds={selectedDraftIds}
           setSelectedDraftIds={setSelectedDraftIds}
           selectedDrafts={selectedDrafts}
+          existingImageDraft={editingDraft && editingDraft.image_url ? editingDraft : null}
           backendOrigin={backendOrigin}
           title={title}
           setTitle={setTitle}
@@ -382,15 +386,16 @@ export function SchedulingDashboard({
           platforms={platforms}
           busy={busy}
           canSchedule={canSchedule}
-          submitLabel={editingDraftId ? 'Save changes' : 'Schedule carousel'}
-          description={editingDraftId ? 'Edit the scheduled post, adjust carousel items, or move the publish time.' : 'Pick up to 4 approved images for a carousel, then schedule the post.'}
+          onOpenUpload={onOpenUpload}
+          submitLabel={editingDraftId ? 'Save changes' : 'Schedule post'}
+          description={editingDraftId ? 'Edit the scheduled post, platforms, text, images, or publish time.' : 'Write the post, choose platforms, and optionally attach images. Instagram needs at least one image, X does not.'}
           onSchedule={() => {
-            if (!leadDraft) return
-            const payload = { title, caption, hashtags, scheduled_for: toUtcIso(scheduledFor) || '', target_platforms: selectedPlatforms, draft_ids: selectedDraftIds }
+            const effectiveDraftIds = selectedDraftIds.length ? selectedDraftIds : []
+            const payload = { title, caption, hashtags, scheduled_for: toUtcIso(scheduledFor) || '', target_platforms: selectedPlatforms, draft_ids: effectiveDraftIds }
             if (editingDraftId) {
               onUpdateSchedule(editingDraftId, payload)
             } else {
-              onSchedule(leadDraft.id, payload)
+              onSchedule(selectedDraftIds[0] ?? 0, payload)
             }
             setShowScheduleModal(false)
             setEditingDraftId(null)
@@ -405,7 +410,7 @@ export function SchedulingDashboard({
       {deleteDraftId !== null && (
         <ConfirmModal
           title="Delete scheduled post"
-          description="Delete this scheduled draft from the calendar? This also removes it from approved drafts."
+          description="Delete this scheduled draft from the calendar only? It will stay in approved drafts."
           confirmLabel="Delete"
           tone="danger"
           onConfirm={() => {

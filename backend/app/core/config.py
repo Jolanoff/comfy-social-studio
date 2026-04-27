@@ -30,6 +30,16 @@ class Settings(BaseSettings):
     instagram_account_label: str | None = None
     instagram_account_handle: str | None = None
     instagram_page_name: str | None = None
+    x_access_token: str | None = None
+    x_access_token_secret: str | None = None
+    x_client_id: str | None = None
+    x_client_secret: str | None = None
+    x_consumer_key: str | None = None
+    x_consumer_secret: str | None = None
+    x_redirect_uri: str | None = None
+    x_scopes_raw: str = "tweet.read tweet.write users.read offline.access"
+    x_account_label: str | None = None
+    x_account_handle: str | None = None
     cloudinary_cloud_name: str | None = None
     cloudinary_api_key: str | None = None
     cloudinary_api_secret: str | None = None
@@ -52,6 +62,14 @@ class Settings(BaseSettings):
     @property
     def resolved_instagram_redirect_uri(self) -> str:
         return self.instagram_redirect_uri or f"{self.public_app_url.rstrip('/')}/api/platforms/instagram/callback"
+
+    @property
+    def x_scopes(self) -> list[str]:
+        return [scope.strip() for scope in self.x_scopes_raw.split(' ') if scope.strip()]
+
+    @property
+    def resolved_x_redirect_uri(self) -> str:
+        return self.x_redirect_uri or f"{self.public_app_url.rstrip('/')}/api/platforms/x/callback"
 
 
 settings = Settings()

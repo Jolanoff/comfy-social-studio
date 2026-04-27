@@ -5,6 +5,9 @@ import hashlib
 import hmac
 import json
 from datetime import datetime
+from mimetypes import guess_type
+from pathlib import Path
+from secrets import token_urlsafe
 
 from sqlalchemy.orm import Session
 
@@ -12,6 +15,7 @@ from app.core.config import settings
 from app.models.entities import PlatformConnection, PlatformDelivery, PostDraft, PostStatus
 from app.services.platforms.connectors import CONNECTOR_REGISTRY, PublishContent, serialize_connection_status, serialize_publish_result
 from app.services.platforms.instagram_api import InstagramOAuthError, instagram_api_client
+from app.services.platforms.x_api import XOAuthError, x_api_client
 from app.services.storage.public_image_store import PublicImageUploadError, public_image_store
 
 
@@ -73,6 +77,32 @@ class PublishingService:
         db.refresh(connection)
         return connection
 
+    def _ensure_env_x_connection(self, db: Session) -> PlatformConnection | None:
+        if not settings.x_access_token:
+            return None
+
+        connection = db.query(PlatformConnection).filter(PlatformConnection.platform == "x").first()
+        if connection is None:
+            connection = PlatformConnection(platform="x")
+            db.add(connection)
+
+        metadata: dict = {}
+        if connection.metadata_json:
+            try:
+                metadata = json.loads(connection.metadata_json)
+            except json.JSONDecodeError:
+                metadata = {}
+        metadata["mode"] = "env_token"
+
+        connection.access_token = settings.x_access_token
+        connection.account_label = settings.x_account_label or connection.account_label or "X account"
+        connection.account_handle = settings.x_account_handle or connection.account_handle
+        connection.metadata_json = json.dumps(metadata)
+        connection.is_active = True
+        db.commit()
+        db.refresh(connection)
+        return connection
+
     def _build_state(self) -> str:
         timestamp = str(int(datetime.utcnow().timestamp()))
         digest = hmac.new(settings.instagram_state_secret.encode(), timestamp.encode(), hashlib.sha256).hexdigest()
@@ -86,13 +116,37 @@ class PublishingService:
         expected = hmac.new(settings.instagram_state_secret.encode(), timestamp.encode(), hashlib.sha256).hexdigest()
         return hmac.compare_digest(signature, expected)
 
+    def _build_x_state(self, code_verifier: str) -> str:
+        nonce = token_urlsafe(12)
+        payload = f"{nonce}.{code_verifier}"
+        digest = hmac.new(settings.instagram_state_secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        return f"{payload}.{digest}"
+
+    def _parse_x_state(self, state: str) -> str:
+        try:
+            nonce, code_verifier, signature = state.split('.', 2)
+        except ValueError as exc:
+            raise XOAuthError("Invalid X OAuth state") from exc
+        payload = f"{nonce}.{code_verifier}"
+        expected = hmac.new(settings.instagram_state_secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(signature, expected):
+            raise XOAuthError("Invalid X OAuth state")
+        return code_verifier
+
     def get_instagram_authorize_url(self) -> str:
         state = self._build_state()
         return instagram_api_client.build_authorize_url(state)
 
+    def get_x_authorize_url(self) -> str:
+        code_verifier, code_challenge = x_api_client.generate_pkce_pair()
+        state = self._build_x_state(code_verifier)
+        return x_api_client.build_authorize_url(state, code_challenge)
+
     def connector_status(self, db: Session, platform: str) -> dict:
         if platform == "instagram":
             self._ensure_env_instagram_connection(db)
+        if platform == "x":
+            self._ensure_env_x_connection(db)
         connection = db.query(PlatformConnection).filter(PlatformConnection.platform == platform).first()
         connector_cls = CONNECTOR_REGISTRY.get(platform)
         if connector_cls is None:
@@ -115,6 +169,12 @@ class PublishingService:
                 "platform": "instagram",
                 "connected": False,
                 "message": self.get_instagram_authorize_url(),
+            }
+        if platform == "x" and settings.x_client_id:
+            return {
+                "platform": "x",
+                "connected": False,
+                "message": self.get_x_authorize_url(),
             }
         connector = connector_cls(token="demo-connected")
         status = connector.connect()
@@ -210,9 +270,41 @@ class PublishingService:
         db.refresh(connection)
         return self.connector_status(db, "instagram")
 
+    async def complete_x_oauth(self, db: Session, code: str, state: str) -> dict:
+        code_verifier = self._parse_x_state(state)
+        token_data = await x_api_client.exchange_code(code, code_verifier)
+        me = await x_api_client.get_me(token_data["access_token"])
+        user = me.get("data") or {}
+
+        connection = db.query(PlatformConnection).filter(PlatformConnection.platform == "x").first()
+        if connection is None:
+            connection = PlatformConnection(platform="x")
+            db.add(connection)
+
+        connection.account_label = user.get("name") or settings.x_account_label or "X account"
+        username = user.get("username")
+        connection.account_handle = f"@{username}" if username else settings.x_account_handle
+        connection.access_token = token_data.get("access_token")
+        connection.refresh_token = token_data.get("refresh_token")
+        connection.metadata_json = json.dumps(
+            {
+                "mode": "oauth",
+                "token_type": token_data.get("token_type"),
+                "scope": token_data.get("scope"),
+                "user_id": user.get("id"),
+                "username": username,
+            }
+        )
+        connection.is_active = True
+        db.commit()
+        db.refresh(connection)
+        return self.connector_status(db, "x")
+
     def disconnect_platform(self, db: Session, platform: str) -> dict:
         if platform == "instagram" and settings.instagram_access_token and settings.instagram_account_id:
             raise ValueError("Instagram is configured from backend env, remove the env values to disconnect it")
+        if platform == "x" and settings.x_access_token:
+            raise ValueError("X is configured from backend env, remove the env values to disconnect it")
         connector_cls = CONNECTOR_REGISTRY.get(platform)
         if connector_cls is None:
             raise ValueError(f"Unsupported platform: {platform}")
@@ -268,9 +360,39 @@ class PublishingService:
         result.details = {**(result.details or {}), "container": container, "publish": published, "image_urls": image_urls, "children": child_ids, "carousel_count": len(drafts)}
         return result, result.permalink
 
+    async def _publish_x(self, draft: PostDraft, connection: PlatformConnection, content: PublishContent) -> tuple[object, str | None]:
+        connector_cls = CONNECTOR_REGISTRY["x"]
+        connector = connector_cls(token=connection.access_token)
+        result = connector.publish(content)
+
+        text = "\n\n".join(part for part in [content.caption.strip(), content.hashtags.strip()] if part.strip()) or content.title.strip()
+        if not text:
+            raise XOAuthError("X post text is empty")
+
+        media_ids: list[str] = []
+        if draft.asset and draft.asset.file_path:
+            media_path = Path(draft.asset.file_path)
+            media_bytes = media_path.read_bytes()
+            media_type = guess_type(media_path.name)[0] or "application/octet-stream"
+            upload = await x_api_client.upload_media(connection.access_token, media_bytes, media_type)
+            media_id = upload.get("media_id_string") or str(upload.get("media_id")) if upload.get("media_id") else None
+            if not media_id:
+                raise XOAuthError("X media upload did not return a media id")
+            media_ids.append(media_id)
+
+        tweet = await x_api_client.create_tweet(connection.access_token, text, media_ids or None)
+        tweet_id = (tweet.get("data") or {}).get("id")
+        username = connection.account_handle.lstrip("@") if connection.account_handle else None
+        permalink = f"https://x.com/{username}/status/{tweet_id}" if username and tweet_id else None
+        result.external_id = tweet_id or result.external_id
+        result.permalink = permalink
+        result.details = {**(result.details or {}), "tweet": tweet, "media_ids": media_ids}
+        return result, permalink
+
     def publish_due_drafts(self, db: Session, now: datetime | None = None, include_all_scheduled: bool = False) -> list[dict]:
         current_time = now or datetime.utcnow()
         self._ensure_env_instagram_connection(db)
+        self._ensure_env_x_connection(db)
         due_query = (
             db.query(PlatformDelivery)
             .filter(PlatformDelivery.status.in_(["scheduled", "queued"]))
@@ -284,9 +406,9 @@ class PublishingService:
 
         for delivery in due_deliveries:
             draft = db.query(PostDraft).filter(PostDraft.id == delivery.draft_id).first()
-            if not draft or not draft.asset:
+            if not draft:
                 delivery.status = "failed"
-                delivery.error_message = "Draft or asset missing"
+                delivery.error_message = "Draft missing"
                 failures.append({"draft_id": delivery.draft_id, "platform": delivery.platform, "error_message": delivery.error_message})
                 continue
 
@@ -308,7 +430,7 @@ class PublishingService:
                 title=draft.title,
                 caption=draft.caption,
                 hashtags=draft.hashtags,
-                media_path=draft.asset.file_path,
+                media_path=draft.asset.file_path if draft.asset and draft.asset.file_path else None,
                 scheduled_for=delivery.scheduled_for,
             )
 
@@ -328,7 +450,11 @@ class PublishingService:
                         carousel_drafts.append(item)
                     result, permalink = asyncio.run(self._publish_instagram_carousel(carousel_drafts, connection, content))
                 elif delivery.platform == "instagram":
+                    if not draft.asset or not draft.asset.file_path:
+                        raise InstagramOAuthError("Instagram requires an image")
                     result, permalink = asyncio.run(self._publish_instagram(draft, connection, content))
+                elif delivery.platform == "x":
+                    result, permalink = asyncio.run(self._publish_x(draft, connection, content))
                 else:
                     connector = connector_cls(token=connection.access_token)
                     result = connector.publish(content)
