@@ -516,24 +516,45 @@ def _delete_asset_files(asset: GeneratedAsset | None) -> None:
     asset_store.delete_generated_asset(asset.file_path, _parse_asset_metadata(asset))
 
 
+def _delete_draft_record(db: Session, draft: PostDraft, *, delete_files: bool = True) -> None:
+    """Delete one draft without breaking shared assets/prompts.
+
+    Uploaded images can be reused by scheduled/published posts, characters can keep
+    preview assets, and text-only scheduled posts still have synthetic assets. Only
+    delete the asset/prompt when nothing else references them.
+    """
+    asset = draft.asset
+    prompt = asset.prompt if asset else None
+    asset_id = asset.id if asset else None
+    prompt_id = prompt.id if prompt else None
+
+    db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft.id).delete(synchronize_session=False)
+    db.delete(draft)
+    db.flush()
+
+    if asset and asset_id is not None:
+        draft_refs = db.query(PostDraft).filter(PostDraft.asset_id == asset_id).count()
+        character_refs = db.query(SavedCharacter).filter(SavedCharacter.preview_asset_id == asset_id).count()
+        if draft_refs == 0 and character_refs == 0:
+            if delete_files:
+                _delete_asset_files(asset)
+            db.delete(asset)
+            db.flush()
+
+    if prompt and prompt_id is not None:
+        asset_refs = db.query(GeneratedAsset).filter(GeneratedAsset.prompt_id == prompt_id).count()
+        character_refs = db.query(SavedCharacter).filter(SavedCharacter.prompt_id == prompt_id).count()
+        if asset_refs == 0 and character_refs == 0:
+            db.delete(prompt)
+
+
 @router.delete("/drafts/{draft_id}")
 def delete_draft(draft_id: int, db: Session = Depends(get_db)):
     draft = db.query(PostDraft).filter(PostDraft.id == draft_id).first()
     if not draft:
         raise HTTPException(status_code=404, detail="Draft not found")
 
-    asset = draft.asset
-    prompt = asset.prompt if asset else None
-
-    _delete_asset_files(asset)
-    db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft_id).delete()
-    db.delete(draft)
-
-    if asset is not None:
-        db.delete(asset)
-    if prompt is not None:
-        db.delete(prompt)
-
+    _delete_draft_record(db, draft)
     db.commit()
     return {"ok": True, "id": draft_id}
 
@@ -544,15 +565,10 @@ def delete_scheduled_delivery(draft_id: int, db: Session = Depends(get_db)):
     if not draft:
         raise HTTPException(status_code=404, detail="Draft not found")
 
-    deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft_id).all()
-    if not deliveries:
-        raise HTTPException(status_code=404, detail="Scheduled delivery not found")
-
-    for delivery in deliveries:
-        db.delete(delivery)
-
+    db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft_id).delete(synchronize_session=False)
     draft.scheduled_for = None
-    draft.status = PostStatus.generated if draft.requires_review is False else draft.status
+    draft.target_platforms = json.dumps([])
+    draft.status = PostStatus.approved if draft.requires_review is False else draft.status
 
     db.commit()
     db.refresh(draft)
@@ -564,21 +580,8 @@ def delete_all_published_drafts(db: Session = Depends(get_db)):
     published_drafts = db.query(PostDraft).filter(PostDraft.status == PostStatus.published).all()
     deleted = len(published_drafts)
 
-    seen_asset_ids: set[int] = set()
-    seen_prompt_ids: set[int] = set()
     for draft in published_drafts:
-        asset = draft.asset
-        prompt = asset.prompt if asset else None
-        if asset and asset.id not in seen_asset_ids:
-            _delete_asset_files(asset)
-            seen_asset_ids.add(asset.id)
-        db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft.id).delete()
-        db.delete(draft)
-        if asset is not None and asset.id in seen_asset_ids:
-            db.delete(asset)
-        if prompt is not None and prompt.id not in seen_prompt_ids:
-            seen_prompt_ids.add(prompt.id)
-            db.delete(prompt)
+        _delete_draft_record(db, draft)
 
     db.commit()
     return {"ok": True, "deleted": deleted}
