@@ -41,6 +41,8 @@ class DraftResponse(BaseModel):
     status: str
     target_platforms: list[str]
     scheduled_for: datetime | None
+    quote_tweet_url: str | None = None
+    quote_tweet_id: str | None = None
 
 
 class ScheduledPostCreate(BaseModel):
@@ -51,6 +53,8 @@ class ScheduledPostCreate(BaseModel):
     hashtags: str | None = None
     scheduled_for: datetime = Field(...)
     target_platforms: list[str] = Field(default_factory=lambda: ["instagram"])
+    quote_tweet_url: str | None = None
+    quote_tweet_id: str | None = None
 
 
 class PlatformConnectionResponse(BaseModel):

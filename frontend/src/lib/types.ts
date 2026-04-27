@@ -17,6 +17,8 @@ export type Draft = {
   public_image_error?: string | null
   delivery_error_message?: string | null
   carousel_draft_ids?: number[]
+  quote_tweet_url?: string | null
+  quote_tweet_id?: string | null
   is_favorite?: boolean
   requires_review?: boolean
   created_at?: string

@@ -88,6 +88,7 @@ type SchedulePayload = {
   scheduled_for: string
   target_platforms: string[]
   draft_ids?: number[]
+  quote_tweet_url?: string
 }
 
 export function SchedulingDashboard({
@@ -125,6 +126,7 @@ export function SchedulingDashboard({
   const [caption, setCaption] = useState(approvedDrafts[0]?.caption ?? '')
   const [title, setTitle] = useState(approvedDrafts[0]?.title ?? '')
   const [hashtags, setHashtags] = useState(approvedDrafts[0]?.hashtags ?? '')
+  const [quoteTweetUrl, setQuoteTweetUrl] = useState(approvedDrafts[0]?.quote_tweet_url ?? '')
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['instagram'])
   const [showScheduleModal, setShowScheduleModal] = useState(false)
   const [deleteDraftId, setDeleteDraftId] = useState<number | null>(null)
@@ -169,6 +171,7 @@ export function SchedulingDashboard({
     setTitle(draft.title || '')
     setCaption(draft.caption || '')
     setHashtags(draft.hashtags || '')
+    setQuoteTweetUrl(draft.quote_tweet_url || '')
     setScheduledFor(toLocalInputValue(draft.scheduled_for) || nowLocalInputValue())
     const nextPlatforms = (draft.target_platforms?.length ? draft.target_platforms : ['instagram']).filter((platform) => connectedPlatformNames.includes(platform))
     setSelectedPlatforms(nextPlatforms.length ? nextPlatforms : (connectedPlatformNames.includes('instagram') ? ['instagram'] : connectedPlatformNames.slice(0, 1)))
@@ -181,6 +184,7 @@ export function SchedulingDashboard({
     setTitle('')
     setCaption('')
     setHashtags('')
+    setQuoteTweetUrl('')
     setSelectedPlatforms(connectedPlatformNames.includes('instagram') ? ['instagram'] : connectedPlatformNames.slice(0, 1))
     if (date) {
       const today = currentAmsterdamDate()
@@ -210,6 +214,7 @@ export function SchedulingDashboard({
       scheduled_for: next.toISOString(),
       target_platforms: draft.target_platforms,
       draft_ids: draft.carousel_draft_ids?.length ? draft.carousel_draft_ids : [draft.id],
+      quote_tweet_url: draft.quote_tweet_url || '',
     })
     setDraggingDraftId(null)
   }
@@ -310,6 +315,7 @@ export function SchedulingDashboard({
                         <div className="mt-2 flex flex-wrap gap-1">
                           {splitTags(draft.hashtags).slice(0, 4).map((tag) => <span key={tag} className="rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] text-sky-100">{tag}</span>)}
                         </div>
+                        {draft.quote_tweet_url && <div className="mt-2 truncate text-[11px] text-sky-300">Quotes: {draft.quote_tweet_url}</div>}
                         {draft.delivery_error_message && <div className="mt-2 rounded-xl border border-red-500/30 bg-red-500/10 px-2 py-2 text-[11px] text-red-200">{draft.delivery_error_message}</div>}
                         {draft.carousel_draft_ids && draft.carousel_draft_ids.length > 1 && <div className="mt-2 text-[11px] text-fuchsia-300">Carousel with {draft.carousel_draft_ids.length} images</div>}
                         <div className="mt-3 flex flex-wrap justify-end gap-2">
@@ -378,6 +384,8 @@ export function SchedulingDashboard({
           setCaption={setCaption}
           hashtags={hashtags}
           setHashtags={setHashtags}
+          quoteTweetUrl={quoteTweetUrl}
+          setQuoteTweetUrl={setQuoteTweetUrl}
           scheduledFor={scheduledFor}
           setScheduledFor={setScheduledFor}
           minDateTime={minDateTime}
@@ -391,7 +399,7 @@ export function SchedulingDashboard({
           description={editingDraftId ? 'Edit the scheduled post, platforms, text, images, or publish time.' : 'Write the post, choose platforms, and optionally attach images. Instagram needs at least one image, X does not.'}
           onSchedule={() => {
             const effectiveDraftIds = selectedDraftIds.length ? selectedDraftIds : []
-            const payload = { title, caption, hashtags, scheduled_for: toUtcIso(scheduledFor) || '', target_platforms: selectedPlatforms, draft_ids: effectiveDraftIds }
+            const payload = { title, caption, hashtags, scheduled_for: toUtcIso(scheduledFor) || '', target_platforms: selectedPlatforms, draft_ids: effectiveDraftIds, quote_tweet_url: quoteTweetUrl.trim() }
             if (editingDraftId) {
               onUpdateSchedule(editingDraftId, payload)
             } else {

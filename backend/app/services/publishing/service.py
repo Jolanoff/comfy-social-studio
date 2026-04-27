@@ -380,13 +380,33 @@ class PublishingService:
                 raise XOAuthError("X media upload did not return a media id")
             media_ids.append(media_id)
 
-        tweet = await x_api_client.create_tweet(connection.access_token, text, media_ids or None)
+        quote_fallback_used = False
+        try:
+            tweet = await x_api_client.create_tweet(connection.access_token, text, media_ids or None, content.quote_tweet_id)
+        except XOAuthError as exc:
+            quote_url = (content.quote_tweet_url or "").strip()
+            is_quote_forbidden = content.quote_tweet_id and "Quoting this post is not allowed" in str(exc)
+            if not is_quote_forbidden or not quote_url:
+                raise
+            fallback_text = text if quote_url in text else "\n\n".join([text, quote_url])
+            tweet = await x_api_client.create_tweet(connection.access_token, fallback_text, media_ids or None, None)
+            text = fallback_text
+            quote_fallback_used = True
+
         tweet_id = (tweet.get("data") or {}).get("id")
         username = connection.account_handle.lstrip("@") if connection.account_handle else None
         permalink = f"https://x.com/{username}/status/{tweet_id}" if username and tweet_id else None
         result.external_id = tweet_id or result.external_id
         result.permalink = permalink
-        result.details = {**(result.details or {}), "tweet": tweet, "media_ids": media_ids}
+        result.details = {
+            **(result.details or {}),
+            "tweet": tweet,
+            "media_ids": media_ids,
+            "quote_tweet_id": content.quote_tweet_id,
+            "quote_tweet_url": content.quote_tweet_url,
+            "quote_fallback_used": quote_fallback_used,
+            "published_text": text,
+        }
         return result, permalink
 
     def publish_due_drafts(self, db: Session, now: datetime | None = None, include_all_scheduled: bool = False) -> list[dict]:
@@ -426,15 +446,17 @@ class PublishingService:
                 failures.append({"draft_id": delivery.draft_id, "platform": delivery.platform, "error_message": delivery.error_message})
                 continue
 
+            delivery_payload = json.loads(delivery.payload_json or "{}")
             content = PublishContent(
                 title=draft.title,
                 caption=draft.caption,
                 hashtags=draft.hashtags,
                 media_path=draft.asset.file_path if draft.asset and draft.asset.file_path else None,
                 scheduled_for=delivery.scheduled_for,
+                quote_tweet_id=delivery_payload.get("quote_tweet_id") if delivery.platform == "x" else None,
+                quote_tweet_url=delivery_payload.get("quote_tweet_url") if delivery.platform == "x" else None,
             )
 
-            delivery_payload = json.loads(delivery.payload_json or "{}")
             carousel_meta = delivery_payload.get("carousel") or {}
             carousel_draft_ids = carousel_meta.get("carousel_draft_ids") or []
             if delivery.platform != "instagram" or len(carousel_draft_ids) <= 1:

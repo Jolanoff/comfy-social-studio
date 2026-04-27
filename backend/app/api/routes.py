@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import datetime
 import shutil
 import tempfile
@@ -231,6 +232,7 @@ def schedule_post(request: ScheduledPostCreate, db: Session = Depends(get_db)):
             delivery.payload_json = json.dumps(existing_payload)
 
     publishing_service.refresh_schedule(db, draft)
+    _apply_quote_tweet_payload(db, draft.id, request)
     db.commit()
     db.refresh(draft)
     draft_scheduler.schedule_marker(draft.id, request.scheduled_for)
@@ -243,6 +245,8 @@ def schedule_post(request: ScheduledPostCreate, db: Session = Depends(get_db)):
         status=draft.status.value,
         target_platforms=json.loads(draft.target_platforms),
         scheduled_for=draft.scheduled_for,
+        quote_tweet_url=request.quote_tweet_url,
+        quote_tweet_id=_quote_tweet_id_from_request(request),
     )
 
 
@@ -287,6 +291,7 @@ def update_scheduled_post(draft_id: int, request: ScheduledPostCreate, db: Sessi
         draft.asset_id = lead_draft.asset_id
 
     publishing_service.refresh_schedule(db, draft)
+    _apply_quote_tweet_payload(db, draft.id, request)
     deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft.id).all()
     for delivery in deliveries:
         existing_payload = json.loads(delivery.payload_json or "{}")
@@ -314,6 +319,8 @@ def update_scheduled_post(draft_id: int, request: ScheduledPostCreate, db: Sessi
         status=draft.status.value,
         target_platforms=json.loads(draft.target_platforms),
         scheduled_for=draft.scheduled_for,
+        quote_tweet_url=request.quote_tweet_url,
+        quote_tweet_id=_quote_tweet_id_from_request(request),
     )
 
 
@@ -501,6 +508,36 @@ def delete_saved_character(character_id: int, db: Session = Depends(get_db)):
     return {"ok": True, "id": character_id}
 
 
+
+
+def _quote_tweet_id_from_request(request: ScheduledPostCreate) -> str | None:
+    explicit = (request.quote_tweet_id or "").strip()
+    if explicit:
+        return explicit
+    quote_url = (request.quote_tweet_url or "").strip()
+    if not quote_url:
+        return None
+    match = re.search(r"/(?:status|statuses)/(\d+)", quote_url) or re.search(r"(?:^|[^0-9])(\d{10,})(?:[^0-9]|$)", quote_url)
+    return match.group(1) if match else None
+
+
+def _apply_quote_tweet_payload(db: Session, draft_id: int, request: ScheduledPostCreate) -> None:
+    quote_tweet_id = _quote_tweet_id_from_request(request)
+    quote_tweet_url = (request.quote_tweet_url or "").strip() or None
+    deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft_id).all()
+    for delivery in deliveries:
+        payload = json.loads(delivery.payload_json or "{}")
+        if delivery.platform == "x" and (quote_tweet_id or quote_tweet_url):
+            if quote_tweet_id:
+                payload["quote_tweet_id"] = quote_tweet_id
+            if quote_tweet_url:
+                payload["quote_tweet_url"] = quote_tweet_url
+        else:
+            payload.pop("quote_tweet_id", None)
+            payload.pop("quote_tweet_url", None)
+        delivery.payload_json = json.dumps(payload)
+
+
 def _parse_asset_metadata(asset: GeneratedAsset | None) -> dict:
     if not asset or not asset.metadata_json:
         return {}
@@ -647,6 +684,8 @@ def serialize_draft(draft: PostDraft):
         except json.JSONDecodeError:
             metadata = {}
 
+    quote_payload = next((json.loads(delivery.payload_json or "{}") for delivery in draft.deliveries if delivery.platform == "x"), {})
+
     return {
         "id": draft.id,
         "title": draft.title,
@@ -671,6 +710,8 @@ def serialize_draft(draft: PostDraft):
         "selected_output": metadata.get("comfy", {}).get("selected_output") or metadata.get("selected_output"),
         "public_image_url": metadata.get("public_image", {}).get("link"),
         "public_image_error": metadata.get("public_image_error"),
+        "quote_tweet_url": quote_payload.get("quote_tweet_url"),
+        "quote_tweet_id": quote_payload.get("quote_tweet_id"),
         "carousel_draft_ids": [delivery_meta.get("carousel", {}).get("carousel_draft_ids", []) for delivery_meta in [json.loads(delivery.payload_json or "{}") for delivery in draft.deliveries]][0] if draft.deliveries else [],
         "delivery_error_message": next((delivery.error_message for delivery in draft.deliveries if delivery.error_message), None),
     }

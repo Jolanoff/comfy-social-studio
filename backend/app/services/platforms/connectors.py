@@ -27,6 +27,8 @@ class PublishContent:
     hashtags: str
     media_path: str | None = None
     scheduled_for: datetime | None = None
+    quote_tweet_id: str | None = None
+    quote_tweet_url: str | None = None
 
 
 @dataclass
@@ -80,6 +82,8 @@ class BaseConnector:
             "hashtags": content.hashtags,
             "media_path": content.media_path,
             "scheduled_for": content.scheduled_for.isoformat() if content.scheduled_for else None,
+            "quote_tweet_id": content.quote_tweet_id,
+            "quote_tweet_url": content.quote_tweet_url,
         }
 
     def publish(self, content: PublishContent) -> PublishResult:
