@@ -383,10 +383,12 @@ class XApiClient:
         normalized["media_id"] = media_id
         return normalized
 
-    async def create_tweet(self, access_token: str, text: str, media_ids: list[str] | None = None) -> dict:
+    async def create_tweet(self, access_token: str, text: str, media_ids: list[str] | None = None, quote_tweet_id: str | None = None) -> dict:
         payload: dict = {"text": text}
         if media_ids:
             payload["media"] = {"media_ids": media_ids}
+        if quote_tweet_id:
+            payload["quote_tweet_id"] = quote_tweet_id
         oauth1 = self._oauth1_auth()
         if oauth1 is not None:
             return await asyncio.to_thread(self._create_tweet_oauth1, oauth1, payload, media_ids)

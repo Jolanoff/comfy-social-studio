@@ -14,6 +14,8 @@ type Props = {
   setCaption: (value: string) => void
   hashtags: string
   setHashtags: (value: string) => void
+  quoteTweetUrl: string
+  setQuoteTweetUrl: (value: string) => void
   scheduledFor: string
   setScheduledFor: (value: string) => void
   minDateTime: string
@@ -49,6 +51,8 @@ export function SchedulePostModal({
   setCaption,
   hashtags,
   setHashtags,
+  quoteTweetUrl,
+  setQuoteTweetUrl,
   scheduledFor,
   setScheduledFor,
   minDateTime,
@@ -136,6 +140,7 @@ export function SchedulePostModal({
             <label className="block text-sm text-slate-300"><span className="mb-2 block font-medium">Title</span><input value={title} onChange={(event) => setTitle(event.target.value)} className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-fuchsia-400" /></label>
             <label className="block text-sm text-slate-300"><span className="mb-2 block font-medium">Caption</span><textarea value={caption} onChange={(event) => setCaption(event.target.value)} rows={6} className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-fuchsia-400" /></label>
             <label className="block text-sm text-slate-300"><span className="mb-2 block font-medium">Hashtags</span><textarea value={hashtags} onChange={(event) => setHashtags(event.target.value)} rows={4} className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-fuchsia-400" /></label>
+            <label className="block text-sm text-slate-300"><span className="mb-2 block font-medium">Quote X post URL</span><input value={quoteTweetUrl} onChange={(event) => setQuoteTweetUrl(event.target.value)} placeholder="https://x.com/official/status/123..." className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-fuchsia-400" /><span className="mt-2 block text-xs text-slate-500">Optional. For X posts, Comfy will quote this official post when publishing.</span></label>
             <label className="block text-sm text-slate-300"><span className="mb-2 block font-medium">Publish date and time</span><input type="datetime-local" min={minDateTime} value={scheduledFor} onChange={(event) => setScheduledFor(event.target.value)} className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-fuchsia-400" /></label>
 
             <div>

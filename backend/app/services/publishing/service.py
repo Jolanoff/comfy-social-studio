@@ -380,7 +380,7 @@ class PublishingService:
                 raise XOAuthError("X media upload did not return a media id")
             media_ids.append(media_id)
 
-        tweet = await x_api_client.create_tweet(connection.access_token, text, media_ids or None)
+        tweet = await x_api_client.create_tweet(connection.access_token, text, media_ids or None, content.quote_tweet_id)
         tweet_id = (tweet.get("data") or {}).get("id")
         username = connection.account_handle.lstrip("@") if connection.account_handle else None
         permalink = f"https://x.com/{username}/status/{tweet_id}" if username and tweet_id else None
@@ -426,15 +426,17 @@ class PublishingService:
                 failures.append({"draft_id": delivery.draft_id, "platform": delivery.platform, "error_message": delivery.error_message})
                 continue
 
+            delivery_payload = json.loads(delivery.payload_json or "{}")
             content = PublishContent(
                 title=draft.title,
                 caption=draft.caption,
                 hashtags=draft.hashtags,
                 media_path=draft.asset.file_path if draft.asset and draft.asset.file_path else None,
                 scheduled_for=delivery.scheduled_for,
+                quote_tweet_id=delivery_payload.get("quote_tweet_id") if delivery.platform == "x" else None,
+                quote_tweet_url=delivery_payload.get("quote_tweet_url") if delivery.platform == "x" else None,
             )
 
-            delivery_payload = json.loads(delivery.payload_json or "{}")
             carousel_meta = delivery_payload.get("carousel") or {}
             carousel_draft_ids = carousel_meta.get("carousel_draft_ids") or []
             if delivery.platform != "instagram" or len(carousel_draft_ids) <= 1:

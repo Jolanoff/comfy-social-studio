@@ -249,7 +249,7 @@ export function App() {
     }
   }
 
-  async function scheduleDraft(draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[]; draft_ids?: number[] }) {
+  async function scheduleDraft(draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[]; draft_ids?: number[]; quote_tweet_url?: string }) {
     try {
       setBusy(true)
       setError(null)
@@ -268,7 +268,7 @@ export function App() {
     }
   }
 
-  async function updateScheduledDraft(draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[]; draft_ids?: number[] }) {
+  async function updateScheduledDraft(draftId: number, payload: { title: string; caption: string; hashtags: string; scheduled_for: string; target_platforms: string[]; draft_ids?: number[]; quote_tweet_url?: string }) {
     try {
       setBusy(true)
       setError(null)
