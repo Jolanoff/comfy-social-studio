@@ -232,7 +232,7 @@ def schedule_post(request: ScheduledPostCreate, db: Session = Depends(get_db)):
             delivery.payload_json = json.dumps(existing_payload)
 
     publishing_service.refresh_schedule(db, draft)
-    _apply_quote_tweet_payload(draft, request)
+    _apply_quote_tweet_payload(db, draft.id, request)
     db.commit()
     db.refresh(draft)
     draft_scheduler.schedule_marker(draft.id, request.scheduled_for)
@@ -291,7 +291,7 @@ def update_scheduled_post(draft_id: int, request: ScheduledPostCreate, db: Sessi
         draft.asset_id = lead_draft.asset_id
 
     publishing_service.refresh_schedule(db, draft)
-    _apply_quote_tweet_payload(draft, request)
+    _apply_quote_tweet_payload(db, draft.id, request)
     deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft.id).all()
     for delivery in deliveries:
         existing_payload = json.loads(delivery.payload_json or "{}")
@@ -521,10 +521,11 @@ def _quote_tweet_id_from_request(request: ScheduledPostCreate) -> str | None:
     return match.group(1) if match else None
 
 
-def _apply_quote_tweet_payload(draft: PostDraft, request: ScheduledPostCreate) -> None:
+def _apply_quote_tweet_payload(db: Session, draft_id: int, request: ScheduledPostCreate) -> None:
     quote_tweet_id = _quote_tweet_id_from_request(request)
     quote_tweet_url = (request.quote_tweet_url or "").strip() or None
-    for delivery in draft.deliveries:
+    deliveries = db.query(PlatformDelivery).filter(PlatformDelivery.draft_id == draft_id).all()
+    for delivery in deliveries:
         payload = json.loads(delivery.payload_json or "{}")
         if delivery.platform == "x" and (quote_tweet_id or quote_tweet_url):
             if quote_tweet_id:
